@@ -34,21 +34,24 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
 
-      - run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Unit tests
-        run: npm test
+        run: bun run test
 
       - name: Lint
-        run: npm run lint
+        run: bun run lint
 
       - name: Formatting
-        run: npm run format:check
+        run: bun run format:check
 
       # Native module versions that don't match the SDK are the most common
       # cause of a build that compiles but crashes on launch.
@@ -70,20 +73,19 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: actions/setup-node@v6
+      # The backend runs on Bun on Vercel (bunVersion in backend/vercel.json).
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
+          bun-version-file: backend/package.json
 
-      - run: npm ci
+      - run: bun install --frozen-lockfile
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Unit tests
-        run: npm test
+        run: bun run test
 
       # Only what's deployed: dev-only advisories don't reach users.
       - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: bun audit --prod --audit-level=high

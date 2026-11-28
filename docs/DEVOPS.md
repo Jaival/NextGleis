@@ -89,7 +89,7 @@ run `npx expo prebuild --clean`.
 
 | Environment | App build | Backend | Who uses it |
 | --- | --- | --- | --- |
-| Local | `npm run android` / Expo dev client | `npm start` in `backend/` on `localhost:3000` | You, while coding |
+| Local | `bun run android` / Expo dev client | `bun run start` in `backend/` on `localhost:3000` | You, while coding |
 | Preview | EAS `preview` profile (`.apk`, internal) | Vercel preview deployment or production | Testers |
 | Production | EAS `production` profile (`.aab`) | Vercel production | Play Store users |
 
@@ -136,21 +136,22 @@ To pull EAS values into a local `.env` for testing: `eas env:pull --environment 
 
 ## 4. Local development
 
-Prerequisites: Node 22.18+ (the backend's dev server uses Node's built-in
-TypeScript stripping), Android Studio with an SDK and an AVD, JDK 17,
+Prerequisites: Bun 1.4+ (package manager, and the backend's runtime locally and
+on Vercel), Node 22.18+ (Expo, Metro and the app's unit tests), Android Studio
+with an SDK and an AVD, JDK 17,
 `npm i -g eas-cli`.
 
 ```sh
 # Backend (terminal 1)
 cd backend
 cp .env.example .env        # optional; defaults work
-npm install
-npm start                   # http://localhost:3000
+bun install
+bun run start                   # http://localhost:3000
 
 # App (terminal 2)
 cp .env.example .env
-npm install
-npm run android:emu         # boots emulator, adb reverse 8081/3000, builds, runs
+bun install
+bun run android:emu         # boots emulator, adb reverse 8081/3000, builds, runs
 ```
 
 Why `adb reverse`: inside the emulator `localhost` is the emulator itself.
@@ -160,7 +161,7 @@ the emulator's alias for the host.
 
 The project uses `expo-dev-client`, not Expo Go: it has native modules and
 config plugins Expo Go can't load. Rebuild the dev client
-(`npm run android`) whenever you add a native dependency or change
+(`bun run android`) whenever you add a native dependency or change
 `app.json`; for JS-only changes, Metro hot-reloads.
 
 ### The Windows path-length fix
@@ -181,17 +182,17 @@ registry key) or clone to a shorter path.
 Run these before every PR. They are what CI should run (section 8).
 
 ```sh
-npm run typecheck           # tsc --noEmit, strict + noUncheckedIndexedAccess
-npm test                    # node:test unit tests
-npm run lint                # eslint-config-expo + prettier, exhaustive-deps as error
-npm run format:check        # prettier
+bun run typecheck           # tsc --noEmit, strict + noUncheckedIndexedAccess
+bun run test                # node:test unit tests (on Node)
+bun run lint                # eslint-config-expo + prettier, exhaustive-deps as error
+bun run format:check        # prettier
 npx expo install --check    # dependency versions match SDK 57
 npx expo-doctor             # project health checks
 
 cd backend
-npm run typecheck
-npm test                    # node:test unit tests
-npm audit --omit=dev        # only what gets deployed
+bun run typecheck
+bun run test                # bun test (node:test API)
+bun audit --prod            # only what gets deployed
 ```
 
 Why each one matters:
@@ -202,7 +203,7 @@ Why each one matters:
   effect dependencies were the most common bug class in this codebase.
 - **expo install --check** — mismatched native module versions are the #1
   cause of builds that compile but crash at launch.
-- **npm audit --omit=dev** — dev-only advisories don't ship; don't let them
+- **bun audit --prod** — dev-only advisories don't ship; don't let them
   block a release.
 
 Unit tests run in CI (`backend/test/` and `test/`). The app's screens have no
@@ -217,10 +218,10 @@ step 4).
 | --- | --- | --- | --- |
 | `development` | `.apk` with dev client | Local development on a device without Android Studio | `eas build -p android --profile development` |
 | `preview` | `.apk`, release mode, internal | Sharing a test build (install link / QR code) | `eas build -p android --profile preview` |
-| `local` | `.apk` via `:app:assembleRelease` | Release APK built on your own machine | `npm run build:apk:eas-local` |
+| `local` | `.apk` via `:app:assembleRelease` | Release APK built on your own machine | `bun run build:apk:eas-local` |
 | `production` | `.aab`, auto-incremented `versionCode` | Google Play | `eas build -p android --profile production` |
 
-Fully offline alternative (no EAS account needed): `npm run build:apk:gradle`
+Fully offline alternative (no EAS account needed): `bun run build:apk:gradle`
 runs `expo prebuild` then `gradlew assembleRelease`. Note that a Gradle build
 signs with whatever keystore `android/` is configured with (the debug keystore
 by default) — fine for sideloading, never for Play.
@@ -307,7 +308,7 @@ Two workflows in `.github/workflows/`:
 
 | Workflow | Runs on | Does |
 | --- | --- | --- |
-| `ci.yml` | Every pull request and push to `main` | App: typecheck, unit tests, lint, Prettier, `expo install --check`, `expo-doctor`. Backend: typecheck, unit tests, `npm audit --omit=dev` |
+| `ci.yml` | Every pull request and push to `main` | App: typecheck, unit tests, lint, Prettier, `expo install --check`, `expo-doctor`. Backend: typecheck, unit tests, `bun audit --prod` |
 | `deploy-backend.yml` | Pushes to `main` that touch `backend/`, manually, and from `release.yml` | CI checks → Vercel production deploy → smoke test |
 | `cut-release.yml` | Manually | CI checks on `main` → `npm version` → push commit and tag → start `release.yml` |
 | `release.yml` | Pushing a `v*.*.*` tag, or manually for an existing tag | CI checks → version check → backend deploy + smoke test → EAS builds → Google Play (internal) → GitHub Release |
@@ -482,7 +483,7 @@ can reset a lost upload key, but it takes days.
       `google-service-account.json`, `*.jks`, `*.p8` are gitignored)
 - [ ] DB credentials only in Vercel env vars, marked sensitive
 - [ ] `HAFAS_USER_AGENT` identifies the deployment with a URL or contact address
-- [ ] `npm audit --omit=dev` clean in both packages
+- [ ] `bun audit --prod` clean in both packages
 - [ ] Keystore backed up outside EAS
 - [ ] Privacy policy URL live before each Play submission
 - [ ] Data-safety form declares approximate/precise location (used for nearby

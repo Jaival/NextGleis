@@ -8,17 +8,17 @@ Run before every commit. CI runs the same.
 
 App (repo root):
 
-    npm run typecheck
-    npm test
-    npm run lint
-    npm run format:check
+    bun run typecheck
+    bun run test
+    bun run lint
+    bun run format:check
     npx expo install --check
 
 Backend (`backend/`):
 
-    npm run typecheck
-    npm test
-    npm audit --omit=dev --audit-level=high
+    bun run typecheck
+    bun run test
+    bun audit --prod --audit-level=high
 
 ## Device QA (emulator)
 

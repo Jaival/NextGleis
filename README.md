@@ -78,8 +78,9 @@ docs/           DevOps guide, Expo deployment guide, roadmap
 
 ### What you need
 
-- **Node.js 22.18 or later** (the backend runs TypeScript directly through
-  Node's built-in type stripping)
+- **Bun 1.4 or later** (package manager for both packages, and the backend's
+  runtime, locally and on Vercel)
+- **Node.js 22.18 or later** (Expo, Metro and the app's unit tests run on Node)
 - **Android Studio** with an Android SDK and an emulator (AVD), and **JDK 17**,
   for running the app on Android locally
 - Optional: `npm i -g eas-cli` and an [Expo account](https://expo.dev/signup)
@@ -93,8 +94,8 @@ defaults.
 ```sh
 cd backend
 cp .env.example .env   # optional, defaults work
-npm install
-npm start              # serves the API on http://localhost:3000
+bun install
+bun run start              # serves the API on http://localhost:3000
 ```
 
 ### 2. Start the app
@@ -103,19 +104,19 @@ In a second terminal, from the repo root:
 
 ```sh
 cp .env.example .env
-npm install
-npm run android:emu    # Windows: boots an emulator, builds and runs the app
+bun install
+bun run android:emu    # Windows: boots an emulator, builds and runs the app
 ```
 
-On macOS or Linux, start an emulator yourself and run `npm run android`
-(or `npm run ios` on a Mac with Xcode).
+On macOS or Linux, start an emulator yourself and run `bun run android`
+(or `bun run ios` on a Mac with Xcode).
 
 The first run compiles the native app and takes a while. After that, Metro
 hot-reloads your JavaScript changes.
 
 > **Expo Go won't work.** The project uses native modules and config plugins
 > that Expo Go can't load, so it runs in its own development build
-> (`expo-dev-client`). Rebuild with `npm run android` whenever you add a native
+> (`expo-dev-client`). Rebuild with `bun run android` whenever you add a native
 > dependency or change `app.json`.
 
 ### Running on a phone without Android Studio
@@ -126,7 +127,7 @@ Build a development client in the cloud and install the `.apk` on your phone:
 eas build -p android --profile development
 ```
 
-Then run `npm start` and open the project from the dev client. Point
+Then run `bun run start` and open the project from the dev client. Point
 `EXPO_PUBLIC_API_BASE_URL` in `.env` at an address your phone can reach (your
 PC's LAN IP or a deployed backend), not `localhost`.
 
@@ -150,25 +151,25 @@ App (repo root):
 
 | Command | Does |
 | --- | --- |
-| `npm start` | Start Metro for the dev client |
-| `npm run android` / `npm run ios` | Build and run the native app |
-| `npm run android:emu` | Windows: boot an emulator, forward ports, build and run |
-| `npm run web` | Run in the browser |
-| `npm test` | Unit tests for the app's pure helpers in `lib/` (Node's test runner, no extra dependency) |
-| `npm run typecheck` | TypeScript check |
-| `npm run lint` / `npm run lint:fix` | ESLint |
-| `npm run format` / `npm run format:check` | Prettier |
-| `npm run build:apk:gradle` | Build a release APK locally with Gradle |
-| `npm run build:apk:eas-local` | Build a release APK locally with EAS |
+| `bun run start` | Start Metro for the dev client |
+| `bun run android` / `bun run ios` | Build and run the native app |
+| `bun run android:emu` | Windows: boot an emulator, forward ports, build and run |
+| `bun run web` | Run in the browser |
+| `bun run test` | Unit tests for the app's pure helpers in `lib/` (Node's test runner, no extra dependency) |
+| `bun run typecheck` | TypeScript check |
+| `bun run lint` / `bun run lint:fix` | ESLint |
+| `bun run format` / `bun run format:check` | Prettier |
+| `bun run build:apk:gradle` | Build a release APK locally with Gradle |
+| `bun run build:apk:eas-local` | Build a release APK locally with EAS |
 
 Backend (`backend/`):
 
 | Command | Does |
 | --- | --- |
-| `npm start` | Local dev server on port 3000, restarts on file changes |
-| `npm run start:vercel` | Run with the real `vercel dev` (needs the Vercel CLI) |
-| `npm test` | Unit tests (Node's built-in test runner) |
-| `npm run typecheck` | TypeScript check |
+| `bun run start` | Local dev server on port 3000, restarts on file changes |
+| `bun run start:vercel` | Run with the real `vercel dev` (needs the Vercel CLI) |
+| `bun run test` | Unit tests (`bun test`, written against `node:test`) |
+| `bun run typecheck` | TypeScript check |
 
 ## Releasing
 

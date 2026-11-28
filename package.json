@@ -2,6 +2,7 @@
   "name": "nextgleis",
   "version": "1.4.0",
   "main": "expo-router/entry",
+  "packageManager": "bun@1.4.4",
   "dependencies": {
     "@expo-google-fonts/archivo": "^0.4.2",
     "@expo-google-fonts/ibm-plex-mono": "^0.4.2",
