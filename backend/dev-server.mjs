@@ -1,7 +1,7 @@
 // Local stand-in for `vercel dev`: serves the handlers in api/ on
 // http://localhost:3000 with Vercel's routes and request/response helpers, but
-// without the Vercel CLI or an account. The TypeScript runs directly through
-// Node's built-in type stripping (Node 22.18 or later).
+// without the Vercel CLI or an account. The TypeScript runs directly on Bun
+// (`bun run start`), or through Node's type stripping (Node 22.18 or later).
 import { existsSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
