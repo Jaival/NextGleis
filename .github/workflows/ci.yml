@@ -34,21 +34,24 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
 
-      - run: npm ci
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
 
       - name: Typecheck
-        run: npm run typecheck
+        run: bun run typecheck
 
       - name: Unit tests
-        run: npm test
+        run: bun run test
 
       - name: Lint
-        run: npm run lint
+        run: bun run lint
 
       - name: Formatting
-        run: npm run format:check
+        run: bun run format:check
 
       # Native module versions that don't match the SDK are the most common
       # cause of a build that compiles but crashes on launch.
