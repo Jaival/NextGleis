@@ -38,7 +38,7 @@ if errorlevel 1 exit /b 1
 REM --- Port bridges ---------------------------------------------------------
 REM 8081 lets the dev client reach Metro over localhost rather than depending
 REM on the host's LAN IP being reachable from the emulator. 3000 is the local
-REM backend (`npm start` in backend/) for anyone running it on the host.
+REM backend (`bun run start` in backend/) for anyone running it on the host.
 "%ADB%" reverse tcp:8081 tcp:8081 >nul 2>&1
 "%ADB%" reverse tcp:3000 tcp:3000 >nul 2>&1
 
