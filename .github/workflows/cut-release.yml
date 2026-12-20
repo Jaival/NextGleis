@@ -1,10 +1,13 @@
-# One-click release: bumps the version, tags it and starts release.yml.
+# One-click release: bumps the version and tags it; the tag starts release.yml.
 #
 #   gh workflow run cut-release.yml -f bump=minor
 #
-# or Actions -> Cut release -> Run workflow. It does the same as running
-# `npm version <bump> && git push --follow-tags` locally, after checking that
-# main passes CI, so a broken main never gets a version tag.
+# or Actions -> Cut release -> Run workflow. It checks that main passes CI
+# first, so a broken main never gets a version tag.
+#
+# main only takes pull requests. The version commit is the one exception: it is
+# pushed with a deploy key that the ruleset on main lets through. See
+# docs/DEVOPS.md, section 8.
 name: Cut release
 
 on:
@@ -38,18 +41,15 @@ jobs:
     needs: [checks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      # Push the version commit and tag to main.
-      contents: write
-      # Start release.yml. A tag pushed with GITHUB_TOKEN doesn't trigger
-      # workflows on its own, so this dispatches it explicitly.
-      actions: write
+    # Holds RELEASE_DEPLOY_KEY. Only runs on main can use this environment.
+    environment: release
     steps:
       # The commit that passed the checks. If main moved since, the push below
       # is rejected instead of tagging something unchecked.
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - uses: actions/setup-node@v6
         with:
@@ -67,14 +67,13 @@ jobs:
           npm version "$BUMP"
           echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
+      # A push with a deploy key triggers workflows (one with GITHUB_TOKEN
+      # doesn't), so the tag starts release.yml. Don't dispatch it as well: the
+      # release would run twice.
       - name: Push
-        run: git push --atomic origin HEAD:refs/heads/main "refs/tags/${{ steps.version.outputs.tag }}"
-
-      - name: Start release
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh workflow run release.yml --ref main -f tag="$TAG"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$TAG"
           echo "### Started the release of $TAG" >> "$GITHUB_STEP_SUMMARY"
           echo "Follow it under Actions -> Release." >> "$GITHUB_STEP_SUMMARY"

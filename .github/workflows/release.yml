@@ -2,11 +2,8 @@
 #
 #   gh workflow run cut-release.yml -f bump=minor   # or Actions -> Cut release
 #
-# which checks main, bumps package.json + app.json, tags and starts this
-# workflow. The same by hand:
-#
-#   npm version minor          # bumps package.json + app.json, commits, tags v1.1.0
-#   git push --follow-tags
+# which checks main, bumps package.json + app.json and pushes the tag. To tag
+# by hand, see docs/DEVOPS.md, section 8.
 #
 # Steps: CI checks -> version check -> backend (deploy + smoke test) ->
 # Android builds on EAS -> Google Play internal track -> GitHub Release with
