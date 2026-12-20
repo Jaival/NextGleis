@@ -310,7 +310,7 @@ Two workflows in `.github/workflows/`:
 | --- | --- | --- |
 | `ci.yml` | Every pull request and push to `main` | App: typecheck, unit tests, lint, Prettier, `expo install --check`, `expo-doctor`. Backend: typecheck, unit tests, `bun audit --prod` |
 | `deploy-backend.yml` | Pushes to `main` that touch `backend/`, manually, and from `release.yml` | CI checks → Vercel production deploy → smoke test |
-| `cut-release.yml` | Manually | CI checks on `main` → `npm version` → push commit and tag → start `release.yml` |
+| `cut-release.yml` | Manually | CI checks on `main` → `npm version` → push commit and tag, which starts `release.yml` |
 | `release.yml` | Pushing a `v*.*.*` tag, or manually for an existing tag | CI checks → version check → backend deploy + smoke test → EAS builds → Google Play (internal) → GitHub Release |
 
 ### Cutting a release
@@ -323,20 +323,26 @@ gh workflow run cut-release.yml -f bump=patch
 ```
 
 It refuses to tag a `main` that fails CI, and refuses to push if `main` moved
-while it ran. A tag pushed by a workflow doesn't start other workflows, so it
-starts `release.yml` itself. Pre-releases (`v1.3.0-beta.1`) still go by hand.
+while it ran. The push uses a deploy key (see One-time setup), so the tag
+starts `release.yml`. Pre-releases (`v1.3.0-beta.1`) still go by hand.
 
-By hand:
+By hand, the version bump goes through a pull request, because `main` takes no
+direct pushes:
 
 ```sh
-git switch main && git pull
-npm version patch            # or minor / major; 1.0.0 -> 1.0.1
-git push --follow-tags
+git switch -c release/1.3.0-beta.1 origin/main
+npm version 1.3.0-beta.1 --no-git-tag-version
+git commit -am "1.3.0-beta.1"     # push, open the PR, merge it, then:
+git fetch origin
+git tag v1.3.0-beta.1 origin/main
+git push origin v1.3.0-beta.1
 ```
 
+Don't use `git push --follow-tags` from `main`: GitHub rejects the commit but
+still takes the tag, and the release starts from a commit that isn't on `main`.
+
 `npm version` bumps `package.json`, and `scripts/sync-app-version.mjs` copies
-the version into `app.json`, in one commit tagged `v1.0.1`. Pushing the tag
-starts `release.yml`. The release fails early if the tag, `package.json` and
+the version into `app.json`. Pushing the tag starts `release.yml`. The release fails early if the tag, `package.json` and
 `app.json` disagree. A tag with a suffix (`v1.1.0-beta.1`) becomes a GitHub
 pre-release.
 
@@ -379,6 +385,7 @@ existing release.
 | `BACKEND_URL` | Variable | Smoke test | e.g. `https://nextgleis.vercel.app`, no trailing slash. Leave unset to skip |
 | `VERCEL_TOKEN` | Secret | Backend deploy | vercel.com → Account settings → Tokens |
 | `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Secrets | Backend deploy | From `backend/.vercel/project.json` after `vercel link` |
+| `RELEASE_DEPLOY_KEY` | Secret in the `release` environment | Cut release | Private half of the write deploy key "cut-release" |
 | `PLAY_SUBMIT` | Variable | Play upload | `true` once the app exists in Play Console |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Secret | Play upload | The full JSON key of the Play service account |
 
@@ -388,8 +395,15 @@ before anything ships, add yourself as a required reviewer under Settings →
 Environments → production. Secrets can also be moved into that environment so
 only release jobs can read them.
 
-**Branch protection:** under Settings → Branches, require the `App` and
-`Backend` checks on `main`.
+**Branch protection:** the ruleset `main` (Settings → Rules) requires a pull
+request with passing `App` and `Backend` checks, and blocks force pushes and
+deletion. Deploy keys bypass it, so `cut-release.yml` can push the version
+commit. Any write deploy key gets that bypass: don't add another one. The key's
+private half is in the `release` environment, which only runs on `main` can use.
+
+To replace the key: `ssh-keygen -t ed25519 -N "" -f key`, add `key.pub` under
+Settings → Deploy keys with write access, store `key` as `RELEASE_DEPLOY_KEY` in
+the `release` environment, then delete the old deploy key and both files.
 
 ### Cost
 

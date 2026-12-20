@@ -184,8 +184,7 @@ gh workflow run cut-release.yml -f bump=minor
 ```
 
 That checks `main`, bumps `package.json` and `app.json`, tags the commit and
-starts the release. (By hand, `npm version minor && git push --follow-tags`
-does the same without the check.) GitHub Actions then runs the checks, deploys and smoke-tests the backend,
+starts the release. GitHub Actions then runs the checks, deploys and smoke-tests the backend,
 builds the Android `.aab` and `.apk` on EAS, optionally submits to the Google
 Play internal track, and creates a GitHub Release with both files attached.
 Setup and secrets are described in [DEVOPS.md §8](docs/DEVOPS.md#8-cicd-github-actions).
