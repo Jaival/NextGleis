@@ -14,12 +14,34 @@ const parser = new XMLParser({
   isArray: (name) => name === 's',
 });
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 // The OpenAPI doc doesn't state the XML root tag for wrapper types, so this
 // unwraps defensively: prefer the documented root name, fall back to treating
 // the parsed document itself as the root.
 export function parseTimetable(xml: string): DbTimetable {
-  const parsed = parser.parse(xml) as Record<string, any>;
-  const root = parsed.timetable ?? parsed;
-  const stops: DbTimetableStop[] = Array.isArray(root?.s) ? root.s : root?.s ? [root.s] : [];
-  return { eva: root?.eva, station: root?.station, s: stops };
+  const parsed: unknown = parser.parse(xml);
+  const root =
+    isRecord(parsed) && isRecord(parsed.timetable)
+      ? parsed.timetable
+      : isRecord(parsed)
+        ? parsed
+        : {};
+  const rawStops = root.s;
+  const stops: DbTimetableStop[] = Array.isArray(rawStops)
+    ? (rawStops as DbTimetableStop[])
+    : rawStops
+      ? [rawStops as DbTimetableStop]
+      : [];
+  const rawEva = root.eva;
+  const eva =
+    typeof rawEva === 'number'
+      ? rawEva
+      : typeof rawEva === 'string' && rawEva.trim() !== '' && Number.isFinite(Number(rawEva))
+        ? Number(rawEva)
+        : undefined;
+  const station = typeof root.station === 'string' ? root.station : undefined;
+  return { eva, station, s: stops };
 }

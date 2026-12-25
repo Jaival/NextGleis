@@ -36,7 +36,11 @@ function efaCategory(productName: string | undefined): string | undefined {
   return EFA_CATEGORY_ALIASES[trimmed.toUpperCase()] ?? trimmed;
 }
 
-function describeLine(event: EfaStopEvent): { label: string; kind: ServiceKind; operator?: string } {
+function describeLine(event: EfaStopEvent): {
+  label: string;
+  kind: ServiceKind;
+  operator?: string;
+} {
   const t = event.transportation;
   const category = efaCategory(t?.product?.name);
   const operator = t?.operator?.name;

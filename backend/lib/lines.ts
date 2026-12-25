@@ -29,7 +29,9 @@ export function canonicalCategory(raw: string | undefined): string | undefined {
 // Every spelling a line name might open with for this category, longest first
 // so "Strab 5" loses "Strab" rather than just "Str".
 function categoryPrefixes(raw: string | undefined, category: string): string[] {
-  const aliases = Object.keys(CATEGORY_ALIASES).filter((alias) => CATEGORY_ALIASES[alias] === category);
+  const aliases = Object.keys(CATEGORY_ALIASES).filter(
+    (alias) => CATEGORY_ALIASES[alias] === category,
+  );
   return [...new Set([raw?.trim() ?? '', category, ...aliases])]
     .filter(Boolean)
     .sort((a, b) => b.length - a.length);
@@ -98,7 +100,8 @@ const TRANSIT_CATEGORIES = new Set([
 // Product ids are each profile's own vocabulary, and a few profiles file lines
 // under the wrong one (VBN lists trams as "dial-a-ride", Saarfahrplan swaps bus
 // and Saarbahn), so they're only a fallback behind the category.
-const TRANSIT_PRODUCT = /bus|tram|subway|u-?bahn|metro|ferry|watercraft|taxi|on-?call|dial|cable|gondola|anruf/i;
+const TRANSIT_PRODUCT =
+  /bus|tram|subway|u-?bahn|metro|ferry|watercraft|taxi|on-?call|dial|cable|gondola|anruf/i;
 
 // DB's own companies trade as "DB …" (DB Fernverkehr AG, DB Regio AG S-Bahn
 // Rhein-Main, …) — except the Berlin and Hamburg S-Bahn companies, which DB

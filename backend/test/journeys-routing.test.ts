@@ -495,7 +495,10 @@ describe('GET /api/journeys EFA stop support', () => {
     assert.equal(rmvNearbyCoord?.longitude, 9.1816);
     assert.equal(routedFrom, '8000096');
     assert.equal(routedTo, '3000010');
-    const page = res.body as { journeys: Array<{ legs: Array<{ origin: string }> }>; laterRef?: string };
+    const page = res.body as {
+      journeys: { legs: { origin: string }[] }[];
+      laterRef?: string;
+    };
     assert.equal(page.journeys.length, 1);
     assert.equal(page.laterRef, 'rmv:L|1');
   });
@@ -564,14 +567,26 @@ describe('GET /api/journeys EFA stop support', () => {
         if (url.includes('vvs.de')) {
           return jsonResponse({
             locations: [
-              { id: 'de:08111:6118', isGlobalId: true, name: 'Stuttgart Hbf', type: 'stop', coord: [48.784, 9.1816] },
+              {
+                id: 'de:08111:6118',
+                isGlobalId: true,
+                name: 'Stuttgart Hbf',
+                type: 'stop',
+                coord: [48.784, 9.1816],
+              },
             ],
           });
         }
         if (url.includes('mvv-muenchen.de')) {
           return jsonResponse({
             locations: [
-              { id: 'de:09162:6', isGlobalId: true, name: 'München Hbf', type: 'stop', coord: [48.1402, 11.5583] },
+              {
+                id: 'de:09162:6',
+                isGlobalId: true,
+                name: 'München Hbf',
+                type: 'stop',
+                coord: [48.1402, 11.5583],
+              },
             ],
           });
         }
@@ -791,7 +806,10 @@ describe('GET /api/journeys circuit-breaker & hedged cross-network routing', () 
     assert.equal(rmvCalls, 0);
     assert.equal(vbnCalls, 1);
     assert.equal((res.body as { laterRef?: string }).laterRef, 'vbn:L|1');
-    assert.ok(elapsedMs < 200, `Expected immediate fallback without waiting, took ${Math.round(elapsedMs)}ms`);
+    assert.ok(
+      elapsedMs < 200,
+      `Expected immediate fallback without waiting, took ${Math.round(elapsedMs)}ms`,
+    );
   });
 
   it('hedges cross-network routing when candidate #1 hangs so candidate #2 wins quickly', async () => {
@@ -855,7 +873,9 @@ describe('GET /api/journeys circuit-breaker & hedged cross-network routing', () 
           nearby: async () => [{ type: 'stop', id: '3099999', name: 'Bremen Hbf' }],
           journeys: async () => {
             rmvCalls += 1;
-            return { journeys: [] } as unknown as Awaited<ReturnType<NonNullable<HafasClient['journeys']>>>;
+            return { journeys: [] } as unknown as Awaited<
+              ReturnType<NonNullable<HafasClient['journeys']>>
+            >;
           },
         },
         vbn: {
@@ -889,7 +909,10 @@ describe('GET /api/journeys circuit-breaker & hedged cross-network routing', () 
     assert.equal(res.statusCode, 200);
     assert.equal(rmvCalls, 1);
     assert.equal(vbnCalls, 1);
-    assert.ok(elapsedMs < 250, `Expected immediate fallback on empty result, took ${Math.round(elapsedMs)}ms`);
+    assert.ok(
+      elapsedMs < 250,
+      `Expected immediate fallback on empty result, took ${Math.round(elapsedMs)}ms`,
+    );
   });
 
   it('does not trip a network circuit breaker on StopNotFoundError from nearby matching', async () => {

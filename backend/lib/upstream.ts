@@ -1,7 +1,11 @@
 import type { HafasClient } from 'hafas-client';
 import { setClock, type ClockFn } from './clock.js';
 import { setEfaFetch, type FetchFn } from './efa/request.js';
-import { setHafasClientProvider, type HafasClientProvider, type NetworkId } from './hafas/networks.js';
+import {
+  setHafasClientProvider,
+  type HafasClientProvider,
+  type NetworkId,
+} from './hafas/networks.js';
 import { resetNetworkHealth } from './health.js';
 
 export type UpstreamOverrides = {

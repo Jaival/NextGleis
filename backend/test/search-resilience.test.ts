@@ -266,7 +266,10 @@ describe('GET /api/stations resilience', () => {
     const probeRes1 = createMockRes();
     const probeRes2 = createMockRes();
     const req1 = stationsHandler(createMockReq({ query: { query: 'Frankfurt' } }), probeRes1.res);
-    const req2 = stationsHandler(createMockReq({ query: { query: 'Frankfurt Hbf' } }), probeRes2.res);
+    const req2 = stationsHandler(
+      createMockReq({ query: { query: 'Frankfurt Hbf' } }),
+      probeRes2.res,
+    );
 
     // Second search finishes immediately without calling RMV while the probe is in flight.
     await req2;
@@ -527,7 +530,10 @@ describe('GET /api/stations resilience', () => {
     // VVS times out and trips -> INSA fallback stands in, loose non-match still filtered out.
     vvsHealthy = false;
     const tripped = createMockRes();
-    await stationsHandler(createMockReq({ query: { query: 'Stuttgart Hauptbahnhof' } }), tripped.res);
+    await stationsHandler(
+      createMockReq({ query: { query: 'Stuttgart Hauptbahnhof' } }),
+      tripped.res,
+    );
     assert.equal(tripped.statusCode, 200);
     assert.deepEqual(tripped.body, [
       {

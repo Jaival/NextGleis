@@ -34,7 +34,8 @@ export async function fetchDbXml(path: string): Promise<string> {
     }
     return await res.text();
   } catch (err) {
-    if (err instanceof Error && err.name === 'TimeoutError') throw new UpstreamTimeoutError(REQUEST_TIMEOUT_MS);
+    if (err instanceof Error && err.name === 'TimeoutError')
+      throw new UpstreamTimeoutError(REQUEST_TIMEOUT_MS);
     throw err;
   }
 }

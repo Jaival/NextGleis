@@ -49,7 +49,9 @@ export async function efaRequest<T>(
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
 
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  const fetchSignal = options?.signal ? AbortSignal.any([timeoutSignal, options.signal]) : timeoutSignal;
+  const fetchSignal = options?.signal
+    ? AbortSignal.any([timeoutSignal, options.signal])
+    : timeoutSignal;
 
   // The signal covers the body as well as the headers, and aborts the socket
   // rather than leaving it running. Wrapping with `withTimeout` guarantees the
@@ -72,7 +74,8 @@ export async function efaRequest<T>(
       options?.signal,
     );
   } catch (err) {
-    if (err instanceof Error && err.name === 'TimeoutError') throw new UpstreamTimeoutError(timeoutMs);
+    if (err instanceof Error && err.name === 'TimeoutError')
+      throw new UpstreamTimeoutError(timeoutMs);
     throw err;
   }
 }

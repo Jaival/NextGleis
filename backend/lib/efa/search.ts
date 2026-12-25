@@ -8,12 +8,18 @@ import type { EfaLocation, EfaStopFinderResponse } from './types.js';
 
 const EFA_SEARCH_TIMEOUT_MS = 1_800;
 
-function toCandidate(network: EfaNetwork, location: EfaLocation, rank: number, tokens: string[]): Candidate | null {
+function toCandidate(
+  network: EfaNetwork,
+  location: EfaLocation,
+  rank: number,
+  tokens: string[],
+): Candidate | null {
   // type_sf=any also returns streets, addresses and localities; unlike HAFAS
   // the server has no "stops only" switch that keeps stable ids (asking for
   // type_sf=stop on at least one of these deployments hands back a
   // short-lived session id instead of the persistable global one).
-  if (location.type !== 'stop' || !location.isGlobalId || !location.id || !location.coord) return null;
+  if (location.type !== 'stop' || !location.isGlobalId || !location.id || !location.coord)
+    return null;
 
   const coordinates = { latitude: location.coord[0], longitude: location.coord[1] };
   // Like HAFAS, each of these servers' own index reaches well past its area

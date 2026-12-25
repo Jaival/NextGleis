@@ -1,6 +1,13 @@
 import type { NearbyStop } from '../../types/index.js';
 import { coordinatesOf, metresBetween, type Coordinates } from './geo.js';
-import { clientFor, NETWORKS, networkById, ownerOf, withTimeout, type NetworkId } from './networks.js';
+import {
+  clientFor,
+  NETWORKS,
+  networkById,
+  ownerOf,
+  withTimeout,
+  type NetworkId,
+} from './networks.js';
 import { primeStopCoordinates } from './resolve.js';
 import { formatStopId } from './stopId.js';
 
@@ -33,7 +40,11 @@ async function nearbyIn(network: NetworkId, here: Coordinates): Promise<NearbySt
     // straight line stands in where a network leaves it out.
     const reported = (place as { distance?: number }).distance;
     const distance =
-      typeof reported === 'number' ? reported : coordinates ? metresBetween(here, coordinates) : undefined;
+      typeof reported === 'number'
+        ? reported
+        : coordinates
+          ? metresBetween(here, coordinates)
+          : undefined;
     if (distance === undefined) continue;
     const evaNo = formatStopId({ network, id: place.id });
     if (coordinates) {

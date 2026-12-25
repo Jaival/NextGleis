@@ -3,7 +3,14 @@ import { beginNetworkCall } from '../health.js';
 import { type Candidate, SAME_STOP_METRES } from '../searchCandidate.js';
 import { normalizeStopName, tokenize } from '../searchText.js';
 import { coordinatesOf, metresBetween, type Coordinates } from './geo.js';
-import { clientFor, NETWORKS, ownerOf, withTimeout, type Network, type NetworkId } from './networks.js';
+import {
+  clientFor,
+  NETWORKS,
+  ownerOf,
+  withTimeout,
+  type Network,
+  type NetworkId,
+} from './networks.js';
 import { formatStopId } from './stopId.js';
 
 // Search asks every network at once, so one slow network must not hold up the

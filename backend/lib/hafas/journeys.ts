@@ -67,9 +67,7 @@ function formatPageRef(network: NetworkId, ref: string | undefined): string | un
 // `arrival`), or a step from a page already shown. Without either, HAFAS
 // searches from now.
 export type JourneyQuery =
-  | { when?: Date; arrival: boolean }
-  | { earlier: PageRef }
-  | { later: PageRef };
+  { when?: Date; arrival: boolean } | { earlier: PageRef } | { later: PageRef };
 
 function timeOptions(query: JourneyQuery) {
   if ('earlier' in query) return { earlierThan: query.earlier.ref };
@@ -94,9 +92,7 @@ function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
   if (signal.aborted) {
     promise.catch(() => {});
-    return Promise.reject(
-      signal.reason instanceof Error ? signal.reason : new HedgeAbortedError(),
-    );
+    return Promise.reject(signal.reason instanceof Error ? signal.reason : new HedgeAbortedError());
   }
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<never>((_, reject) => {
@@ -195,12 +191,8 @@ function crossNetworkCandidates(from: ResolvedEndpoint, to: ResolvedEndpoint): N
   // Prioritize Germany-wide networks (`fallbackRank`) ahead of local-only
   // networks (`vbb`, `invg`, `rsag`, ...), keeping endpoint networks first
   // within the Germany-wide tier so natively known stops need fewer lookups.
-  const endpointFallback = endpointHafas.filter(
-    (id) => networkById(id).fallbackRank !== undefined,
-  );
-  const endpointLocal = endpointHafas.filter(
-    (id) => networkById(id).fallbackRank === undefined,
-  );
+  const endpointFallback = endpointHafas.filter((id) => networkById(id).fallbackRank !== undefined);
+  const endpointLocal = endpointHafas.filter((id) => networkById(id).fallbackRank === undefined);
   const otherFallback = FALLBACK_NETWORKS.filter((id) => !endpointFallback.includes(id));
 
   return [...endpointFallback, ...otherFallback, ...endpointLocal].filter(isNetworkAvailable);
@@ -361,7 +353,14 @@ export async function findJourneys(
     let ownError: unknown;
     let ownEmpty = false;
     if (isNetworkAvailable(own)) {
-      const outcome = await attemptNetwork(own, resolvedFrom, resolvedTo, query, regionalOnly, false);
+      const outcome = await attemptNetwork(
+        own,
+        resolvedFrom,
+        resolvedTo,
+        query,
+        regionalOnly,
+        false,
+      );
       if (outcome.kind === 'found') return outcome.page;
       if (outcome.kind === 'empty') ownEmpty = true;
       else if (outcome.kind === 'error') ownError = outcome.error;

@@ -15,7 +15,10 @@ describe('cacheOnCdn', () => {
   it('includes stale-while-revalidate when swrSeconds is provided', () => {
     const mock = createMockRes();
     cacheOnCdn(mock.res, 300, 3600);
-    assert.equal(mock.header('Vercel-CDN-Cache-Control'), 'max-age=300, stale-while-revalidate=3600');
+    assert.equal(
+      mock.header('Vercel-CDN-Cache-Control'),
+      'max-age=300, stale-while-revalidate=3600',
+    );
   });
 });
 
@@ -86,7 +89,7 @@ describe('apiHandler', () => {
       called = true;
     });
 
-    const cases: Array<Record<string, string>> = [
+    const cases: Record<string, string>[] = [
       { query: 'a'.repeat(101) },
       { earlier: `rmv:${'x'.repeat(510)}` },
       { later: `rmv:${'x'.repeat(510)}` },

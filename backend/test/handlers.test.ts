@@ -13,7 +13,9 @@ import { UpstreamTimeoutError, type NetworkId } from '../lib/hafas/networks.js';
 import { resetUpstream, setUpstream } from '../lib/upstream.js';
 import { createMockReq, createMockRes } from './helpers.js';
 
-function stubHafas(overrides: Partial<Record<NetworkId, Partial<HafasClient>>>): (id: NetworkId) => HafasClient {
+function stubHafas(
+  overrides: Partial<Record<NetworkId, Partial<HafasClient>>>,
+): (id: NetworkId) => HafasClient {
   return (id) => {
     const client = overrides[id];
     if (!client) {
@@ -101,7 +103,10 @@ describe('GET /api/stations', () => {
         longitude: 13.4113,
       },
     ]);
-    assert.equal(first.header('Vercel-CDN-Cache-Control'), 'max-age=300, stale-while-revalidate=3600');
+    assert.equal(
+      first.header('Vercel-CDN-Cache-Control'),
+      'max-age=300, stale-while-revalidate=3600',
+    );
     assert.equal(first.header('Server-Timing'), 'total;dur=15');
     assert.equal(first.header('Access-Control-Allow-Origin'), '*');
     assert.equal(hafasCalls, 1);
@@ -199,7 +204,10 @@ describe('GET /api/nearby', () => {
         longitude: 13.4113,
       },
     ]);
-    assert.equal(mock.header('Vercel-CDN-Cache-Control'), 'max-age=3600, stale-while-revalidate=86400');
+    assert.equal(
+      mock.header('Vercel-CDN-Cache-Control'),
+      'max-age=3600, stale-while-revalidate=86400',
+    );
     assert.equal(mock.header('Server-Timing'), 'total;dur=20');
     assert.equal(mock.header('Access-Control-Allow-Origin'), '*');
   });
@@ -230,7 +238,10 @@ describe('GET /api/nearby', () => {
     assert.equal(post.header('Allow'), 'GET, OPTIONS');
 
     const oversized = createMockRes();
-    await nearbyHandler(createMockReq({ query: { lat: '5'.repeat(33), lon: '13.4' } }), oversized.res);
+    await nearbyHandler(
+      createMockReq({ query: { lat: '5'.repeat(33), lon: '13.4' } }),
+      oversized.res,
+    );
     assert.equal(oversized.statusCode, 400);
 
     const timedOut = createMockRes();
@@ -265,7 +276,13 @@ describe('GET /api/board/[evaNo]', () => {
               departures: [
                 {
                   tripId: 't-1',
-                  line: { type: 'line', productName: 'S', name: 'S 5', product: 'suburban', operator: { type: 'operator', name: 'S-Bahn Berlin GmbH' } },
+                  line: {
+                    type: 'line',
+                    productName: 'S',
+                    name: 'S 5',
+                    product: 'suburban',
+                    operator: { type: 'operator', name: 'S-Bahn Berlin GmbH' },
+                  },
                   direction: 'Strausberg Nord',
                   plannedWhen: '2026-10-09T12:43:00+02:00',
                   when: '2026-10-09T12:45:00+02:00',
@@ -285,7 +302,7 @@ describe('GET /api/board/[evaNo]', () => {
     assert.equal(mock.statusCode, 200);
     assert.equal(mock.header('Vercel-CDN-Cache-Control'), 'max-age=25');
     assert.equal(mock.header('Server-Timing'), 'total;dur=30');
-    const rows = mock.body as Array<{ line: string; tripId?: string; delayMinutes?: number }>;
+    const rows = mock.body as { line: string; tripId?: string; delayMinutes?: number }[];
     assert.equal(rows.length, 1);
     assert.equal(rows[0]?.line, 'S 5');
     assert.equal(rows[0]?.tripId, 'vbb:t-1');
@@ -313,7 +330,10 @@ describe('GET /api/board/[evaNo]', () => {
     });
 
     const ok = createMockRes();
-    await boardHandler(createMockReq({ query: { evaNo: 'vvs:de:08111:6118', when: '2026-10-09T12:00' } }), ok.res);
+    await boardHandler(
+      createMockReq({ query: { evaNo: 'vvs:de:08111:6118', when: '2026-10-09T12:00' } }),
+      ok.res,
+    );
     assert.equal(ok.statusCode, 200);
     assert.equal(ok.header('Vercel-CDN-Cache-Control'), 'max-age=25');
     assert.match(seenUrl, /itdDate=20261009/);
@@ -335,7 +355,10 @@ describe('GET /api/board/[evaNo]', () => {
     assert.equal(opt.statusCode, 204);
 
     const post = createMockRes();
-    await boardHandler(createMockReq({ method: 'POST', query: { evaNo: 'vbb:900100003' } }), post.res);
+    await boardHandler(
+      createMockReq({ method: 'POST', query: { evaNo: 'vbb:900100003' } }),
+      post.res,
+    );
     assert.equal(post.statusCode, 405);
 
     const longStop = createMockRes();
@@ -343,7 +366,10 @@ describe('GET /api/board/[evaNo]', () => {
     assert.equal(longStop.statusCode, 400);
 
     const longWhen = createMockRes();
-    await boardHandler(createMockReq({ query: { evaNo: 'vbb:900100003', when: '2'.repeat(65) } }), longWhen.res);
+    await boardHandler(
+      createMockReq({ query: { evaNo: 'vbb:900100003', when: '2'.repeat(65) } }),
+      longWhen.res,
+    );
     assert.equal(longWhen.statusCode, 400);
   });
 });
@@ -384,7 +410,7 @@ describe('GET /api/arrivals/[evaNo]', () => {
     assert.equal(ok.statusCode, 200);
     assert.equal(ok.header('Vercel-CDN-Cache-Control'), 'max-age=25');
     assert.match(String(ok.header('Server-Timing')), /^total;dur=\d+$/);
-    const rows = ok.body as Array<{ line: string; origin: string; tripId?: string }>;
+    const rows = ok.body as { line: string; origin: string; tripId?: string }[];
     assert.equal(rows[0]?.origin, 'Magdeburg Hbf');
     assert.equal(rows[0]?.tripId, 'vbb:a-1');
 
@@ -403,11 +429,17 @@ describe('GET /api/arrivals/[evaNo]', () => {
     assert.equal(post.statusCode, 405);
 
     const longStop = createMockRes();
-    await arrivalsHandler(createMockReq({ query: { evaNo: `vbb:${'9'.repeat(126)}` } }), longStop.res);
+    await arrivalsHandler(
+      createMockReq({ query: { evaNo: `vbb:${'9'.repeat(126)}` } }),
+      longStop.res,
+    );
     assert.equal(longStop.statusCode, 400);
 
     const longWhen = createMockRes();
-    await arrivalsHandler(createMockReq({ query: { evaNo: 'vbb:900100003', when: '2'.repeat(65) } }), longWhen.res);
+    await arrivalsHandler(
+      createMockReq({ query: { evaNo: 'vbb:900100003', when: '2'.repeat(65) } }),
+      longWhen.res,
+    );
     assert.equal(longWhen.statusCode, 400);
   });
 });
@@ -429,7 +461,12 @@ describe('GET /api/trip', () => {
             return {
               trip: {
                 id: '1|234|0|80|9102026',
-                line: { productName: 'ICE', name: 'ICE 1652', product: 'nationalExpress', operator: { name: 'DB Fernverkehr AG' } },
+                line: {
+                  productName: 'ICE',
+                  name: 'ICE 1652',
+                  product: 'nationalExpress',
+                  operator: { name: 'DB Fernverkehr AG' },
+                },
                 direction: 'Wiesbaden Hbf',
                 stopovers: [
                   {
@@ -456,7 +493,7 @@ describe('GET /api/trip', () => {
     assert.equal(mock.statusCode, 200);
     assert.equal(mock.header('Vercel-CDN-Cache-Control'), 'max-age=25');
     assert.equal(mock.header('Server-Timing'), 'total;dur=18');
-    const trip = mock.body as { line: string; stops: Array<{ stopId?: string; name: string }> };
+    const trip = mock.body as { line: string; stops: { stopId?: string; name: string }[] };
     assert.equal(trip.line, 'ICE 1652');
     assert.deepEqual(
       trip.stops.map((s) => s.stopId),
@@ -559,7 +596,9 @@ describe('GET /api/journeys', () => {
     // Continuation ref forwards to the issuing network.
     const next = createMockRes();
     await journeysHandler(
-      createMockReq({ query: { from: 'rmv:3000010', to: 'rmv:3006907', later: 'rmv:L|CTX|2', paged: '1' } }),
+      createMockReq({
+        query: { from: 'rmv:3000010', to: 'rmv:3006907', later: 'rmv:L|CTX|2', paged: '1' },
+      }),
       next.res,
     );
     assert.equal(next.statusCode, 200);

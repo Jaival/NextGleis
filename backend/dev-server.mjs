@@ -2,7 +2,7 @@
 // http://localhost:3000 with Vercel's routes and request/response helpers, but
 // without the Vercel CLI or an account. The TypeScript runs directly on Bun
 // (`bun run start`), or through Node's type stripping (Node 22.18 or later).
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -19,7 +19,9 @@ function findRoute(dir, segments, params = {}) {
   if (head === undefined) return null;
   const entries = readdirSync(dir, { withFileTypes: true });
   const last = rest.length === 0;
-  const candidates = entries.filter((entry) => (last ? entry.isFile() && entry.name.endsWith('.ts') : entry.isDirectory()));
+  const candidates = entries.filter((entry) =>
+    last ? entry.isFile() && entry.name.endsWith('.ts') : entry.isDirectory(),
+  );
   const exact = candidates.find((entry) => entry.name === (last ? `${head}.ts` : head));
   const dynamic = candidates.filter((entry) => DYNAMIC.test(entry.name));
 
@@ -35,14 +37,17 @@ function findRoute(dir, segments, params = {}) {
 
 function sendJson(res, status, body) {
   res.statusCode = status;
-  if (!res.hasHeader('Content-Type')) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (!res.hasHeader('Content-Type'))
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(body));
   return res;
 }
 
 const server = createServer(async (req, res) => {
   const started = Date.now();
-  res.on('finish', () => console.log(`${req.method} ${req.url} ${res.statusCode} ${Date.now() - started}ms`));
+  res.on('finish', () =>
+    console.log(`${req.method} ${req.url} ${res.statusCode} ${Date.now() - started}ms`),
+  );
 
   try {
     const url = new URL(req.url ?? '/', 'http://localhost');

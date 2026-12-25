@@ -4,8 +4,9 @@ dist/
 android/
 ios/
 
-# Separate Vercel project with its own toolchain.
-backend/
+# Backend build/runtime artifacts and static legal HTML.
+backend/.vercel/
+backend/privacy-policy.html
 
 # Generated or vendored data.
 package-lock.json

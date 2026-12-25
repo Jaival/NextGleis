@@ -59,7 +59,13 @@ export type Network = {
 // a pinned TLS certificate from disk at import time; AVV already covers
 // Cologne).
 export const NETWORKS: readonly Network[] = [
-  { id: 'rmv', label: 'RMV', profile: rmv, regions: [[49.38, 7.75, 50.72, 10.25]], fallbackRank: 2 },
+  {
+    id: 'rmv',
+    label: 'RMV',
+    profile: rmv,
+    regions: [[49.38, 7.75, 50.72, 10.25]],
+    fallbackRank: 2,
+  },
   { id: 'nvv', label: 'NVV', profile: nvv, regions: [[50.7, 8.45, 51.66, 10.25]], fallbackRank: 4 },
   { id: 'vbb', label: 'VBB', profile: vbb, regions: [[51.35, 11.25, 53.56, 14.77]] },
   {
@@ -76,7 +82,13 @@ export const NETWORKS: readonly Network[] = [
   },
   { id: 'vmt', label: 'VMT', profile: vmt, regions: [[50.2, 9.87, 51.3, 12.3]] },
   // Includes Hamburg, whose HVV network NAH.SH carries in full.
-  { id: 'nahsh', label: 'NAH.SH', profile: nahsh, regions: [[53.36, 7.86, 55.06, 11.32]], fallbackRank: 3 },
+  {
+    id: 'nahsh',
+    label: 'NAH.SH',
+    profile: nahsh,
+    regions: [[53.36, 7.86, 55.06, 11.32]],
+    fallbackRank: 3,
+  },
   { id: 'vbn', label: 'VBN', profile: vbn, regions: [[51.29, 6.65, 53.9, 11.6]], fallbackRank: 1 },
   { id: 'vos', label: 'VOS', profile: vos, regions: [[52.05, 7.55, 52.75, 8.45]] },
   { id: 'vsn', label: 'VSN', profile: vsn, regions: [[51.3, 9.4, 51.95, 10.45]] },
@@ -84,8 +96,18 @@ export const NETWORKS: readonly Network[] = [
   // AVV's own area is Aachen, but its data has local lines for all of NRW —
   // the only working source for the state since mobil.nrw went away.
   { id: 'avv', label: 'AVV', profile: avv, regions: [[50.32, 5.86, 52.53, 9.47]] },
-  { id: 'saarfahrplan', label: 'Saarfahrplan', profile: saarfahrplan, regions: [[49.1, 6.35, 49.65, 7.42]] },
-  { id: 'sbahn-muenchen', label: 'S-Bahn München', profile: sbahnMuenchen, regions: [[47.75, 10.85, 48.55, 12.2]] },
+  {
+    id: 'saarfahrplan',
+    label: 'Saarfahrplan',
+    profile: saarfahrplan,
+    regions: [[49.1, 6.35, 49.65, 7.42]],
+  },
+  {
+    id: 'sbahn-muenchen',
+    label: 'S-Bahn München',
+    profile: sbahnMuenchen,
+    regions: [[47.75, 10.85, 48.55, 12.2]],
+  },
   { id: 'invg', label: 'INVG', profile: invg, regions: [[48.6, 11.2, 48.95, 11.65]] },
 ];
 

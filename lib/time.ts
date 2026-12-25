@@ -25,28 +25,70 @@ export function formatDuration(minutes: number, t: Translate): string {
 // whose phone is still on another zone plans in the timetable's own clock.
 export const TRANSIT_TIME_ZONE = 'Europe/Berlin';
 
-function localeOf(language: Language): string {
+type TransitLocale = 'de-DE' | 'en-GB';
+
+function localeOf(language: Language): TransitLocale {
   return language === 'de' ? 'de-DE' : 'en-GB';
 }
 
-function berlinDay(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
+// Creating Intl.DateTimeFormat instances is expensive inside list/clock render
+// loops, so each fixed timezone/locale formatter is cached once at module load.
+const BERLIN_DAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: TRANSIT_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const BERLIN_WALL_CLOCK_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: TRANSIT_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+const CLOCK_FORMATTERS: Record<TransitLocale, Intl.DateTimeFormat> = {
+  'de-DE': new Intl.DateTimeFormat('de-DE', {
     timeZone: TRANSIT_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(date);
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }),
+  'en-GB': new Intl.DateTimeFormat('en-GB', {
+    timeZone: TRANSIT_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }),
+};
+
+const SHORT_DATE_FORMATTERS: Record<TransitLocale, Intl.DateTimeFormat> = {
+  'de-DE': new Intl.DateTimeFormat('de-DE', {
+    timeZone: TRANSIT_TIME_ZONE,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }),
+  'en-GB': new Intl.DateTimeFormat('en-GB', {
+    timeZone: TRANSIT_TIME_ZONE,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }),
+};
+
+function berlinDay(date: Date): string {
+  const parts = BERLIN_DAY_FORMATTER.formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 export function formatClock(date: Date, language: Language): string {
-  return new Intl.DateTimeFormat(localeOf(language), {
-    timeZone: TRANSIT_TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(date);
+  return CLOCK_FORMATTERS[localeOf(language)].format(date);
 }
 
 // "today", "tomorrow", or a short date like "Sat 12 Oct".
@@ -55,27 +97,13 @@ export function formatDay(date: Date, language: Language, t: Translate): string 
   const now = Date.now();
   if (day === berlinDay(new Date(now))) return t('routes.today');
   if (day === berlinDay(new Date(now + 86_400_000))) return t('routes.tomorrow');
-  return new Intl.DateTimeFormat(localeOf(language), {
-    timeZone: TRANSIT_TIME_ZONE,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  }).format(date);
+  return SHORT_DATE_FORMATTERS[localeOf(language)].format(date);
 }
 
 // "Now" as the same Berlin wall-clock string the backend sends, so the two
 // compare as plain strings.
 export function berlinNow(): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TRANSIT_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date());
+  const parts = BERLIN_WALL_CLOCK_FORMATTER.formatToParts(new Date());
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value;
   return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:${part('second')}`;
 }

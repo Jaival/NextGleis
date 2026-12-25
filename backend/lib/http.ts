@@ -57,7 +57,8 @@ function findOversizedParam(
   if (!query) return null;
   for (const [key, raw] of Object.entries(query)) {
     if (raw === undefined) continue;
-    const limit = Object.hasOwn(limits, key) ? limits[key] : DEFAULT_MAX_PARAM_LENGTH;
+    const limit =
+      (Object.hasOwn(limits, key) ? limits[key] : undefined) ?? DEFAULT_MAX_PARAM_LENGTH;
     const values = Array.isArray(raw) ? raw : [raw];
     if (values.some((value) => value.length > limit)) return key;
   }

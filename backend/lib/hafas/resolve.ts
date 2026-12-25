@@ -88,10 +88,7 @@ export function findEfaInNetwork(
 // from another network (when the owner didn't return that stop), so boards
 // are re-pointed at the owner. If that lookup fails the stop is used as
 // given: a thinner board beats none.
-export async function preferOwner(
-  ref: StopRef,
-  knownCoordinates?: Coordinates,
-): Promise<StopRef> {
+export async function preferOwner(ref: StopRef, knownCoordinates?: Coordinates): Promise<StopRef> {
   try {
     const primed = knownCoordinates
       ? knownCoordinates

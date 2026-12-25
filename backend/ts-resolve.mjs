@@ -9,7 +9,11 @@ import * as nodeModule from 'node:module';
 if (!process.versions.bun) {
   nodeModule.registerHooks({
     resolve(specifier, context, nextResolve) {
-      if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.startsWith('file:')) {
+      if (
+        specifier.startsWith('.') &&
+        specifier.endsWith('.js') &&
+        context.parentURL?.startsWith('file:')
+      ) {
         const ts = new URL(specifier.replace(/\.js$/, '.ts'), context.parentURL);
         if (!existsSync(new URL(specifier, context.parentURL)) && existsSync(ts)) {
           return nextResolve(ts.href, context);
