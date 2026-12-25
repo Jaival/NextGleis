@@ -13,6 +13,7 @@ export const de: Messages = {
   // Tabs
   'tabs.home': 'Start',
   'tabs.routes': 'Routen',
+  'tabs.trips': 'Reisen',
   'tabs.settings': 'Einstellungen',
 
   // Shared
@@ -165,6 +166,17 @@ export const de: Messages = {
   'journey.goneTitle': 'Verbindung nicht verfügbar',
   'journey.goneMessage': 'Vielleicht ist sie schon abgefahren. Geh zurück und such erneut.',
 
+  'journey.save': 'Diese Verbindung speichern',
+  'journey.unsave': 'Diese Verbindung aus Reisen entfernen',
+
+  // Saved trips
+  'trips.title': 'Reisen',
+  'trips.emptyTitle': 'Keine gespeicherten Reisen',
+  'trips.emptyMessage':
+    'Öffne eine Verbindung in Routen und tippe auf das Lesezeichen. Sie bleibt hier mit Datum, Zeiten und Gleisen.',
+  'trips.ends': (from, to) => `${from} → ${to}`,
+  'trips.stale': (day, time) => `Keine Live-Daten. Letzter Stand: ${day}, ${time}.`,
+
   // Trip
   'trip.openHint': 'Zeigt alle Halte dieser Fahrt',
   'trip.fallbackTitle': 'Fahrt',
@@ -286,7 +298,7 @@ export const de: Messages = {
   'settings.locationBlocked': 'Standortzugriff ist in den Systemeinstellungen gesperrt.',
   'settings.privacy': 'Datenschutz',
   'settings.privacyText':
-    'Du brauchst kein Konto. Favorisierte Haltestellen, Routen und Einstellungen werden nur auf diesem Gerät gespeichert. Wenn du „In der Nähe“ oder „Aktueller Standort“ in Routen nutzt, wird dein Standort einmalig an den NextGleis-Server gesendet, um Haltestellen zu finden, und nicht gespeichert.',
+    'Du brauchst kein Konto. Favorisierte Haltestellen, Routen, gespeicherte Reisen und Einstellungen werden nur auf diesem Gerät gespeichert. Um eine gespeicherte Reise zu aktualisieren, fragt die App den NextGleis-Server nach dieser Verbindung. Wenn du „In der Nähe“ oder „Aktueller Standort“ in Routen nutzt, wird dein Standort einmalig an den NextGleis-Server gesendet, um Haltestellen zu finden, und nicht gespeichert.',
   'settings.diagnostics': 'Fehlerberichte senden',
   'settings.diagnosticsText':
     'Sendet Fehlerberichte und Startzeiten, damit Probleme behoben werden können. Keine Haltestellen, Suchen, Routen oder Standorte.',

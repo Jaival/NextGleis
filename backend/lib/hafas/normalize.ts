@@ -217,7 +217,9 @@ export function toJourney(
   const actualArrival = last.arrival ?? plannedArrival;
 
   return {
-    id: journey.refreshToken ?? `${plannedDeparture}-${index}`,
+    id: journey.refreshToken
+      ? formatTripId(network, journey.refreshToken)
+      : `${plannedDeparture}-${index}`,
     departure: wallClock(plannedDeparture),
     arrival: wallClock(plannedArrival),
     departureDelayMinutes:

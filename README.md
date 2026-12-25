@@ -17,6 +17,8 @@ and web also run.
 - **Line and direction filters**: tap a line chip to hide it, long-press to
   hide single directions
 - **Favorites**: save stops and routes, reorder them, open them in one tap
+- **Saved trips**: keep one exact connection with its date, times, platforms and
+  changes, and see its delays before you leave
 - **Route search** from A to B, depart at / arrive by, with earlier and later
   connections
 - **Connection details**: tap a connection to see where to change, the platforms

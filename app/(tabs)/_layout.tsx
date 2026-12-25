@@ -37,6 +37,11 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="arrow.triangle.branch" md="route" />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="trips">
+        <NativeTabs.Trigger.Label>{t('tabs.trips')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="bookmark.fill" md="bookmark" />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Label>{t('tabs.settings')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />

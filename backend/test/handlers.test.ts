@@ -4,6 +4,7 @@ import { afterEach, describe, it } from 'node:test';
 import type { HafasClient } from 'hafas-client';
 import arrivalsHandler from '../api/arrivals/[evaNo].js';
 import boardHandler from '../api/board/[evaNo].js';
+import journeyHandler from '../api/journey.js';
 import journeysHandler from '../api/journeys.js';
 import nearbyHandler from '../api/nearby.js';
 import stationsHandler from '../api/stations.js';
@@ -528,6 +529,78 @@ describe('GET /api/trip', () => {
     await tripHandler(createMockReq({ query: { id: 'rmv:1|234' } }), timedOut.res);
     assert.equal(timedOut.statusCode, 504);
     assert.equal(timedOut.header('Vercel-CDN-Cache-Control'), undefined);
+  });
+});
+
+describe('GET /api/journey', () => {
+  afterEach(() => {
+    resetUpstream();
+    clearCache();
+  });
+
+  // Tokens hold characters that matter to a URL or to the id's own prefix.
+  const TOKEN =
+    '¶HKI¶T$A=1@O=Frankfurt(Main)Hbf@L=3000010@a=128@$A=1@O=Mainz Hbf@$202611121936$$S8$$1$$$$$$';
+
+  it('refreshes one connection on its own network and keeps its id, even when the answer has no token', async () => {
+    let askedFor = '';
+    setUpstream({
+      clientFor: stubHafas({
+        rmv: {
+          refreshJourney: async (token: string) => {
+            askedFor = token;
+            return {
+              journey: {
+                refreshToken: null,
+                legs: [
+                  {
+                    origin: { name: 'Frankfurt Hbf' },
+                    destination: { name: 'Mainz Hbf' },
+                    plannedDeparture: '2026-11-12T19:36:00+01:00',
+                    plannedArrival: '2026-11-12T20:14:00+01:00',
+                    departureDelay: 240,
+                    line: { productName: 'S', name: 'S 8', product: 'suburban' },
+                  },
+                ],
+              },
+            } as unknown as Awaited<ReturnType<NonNullable<HafasClient['refreshJourney']>>>;
+          },
+        },
+      }),
+    });
+
+    const mock = createMockRes();
+    await journeyHandler(createMockReq({ query: { id: `rmv:${TOKEN}` } }), mock.res);
+
+    assert.equal(mock.statusCode, 200);
+    assert.equal(askedFor, TOKEN);
+    assert.equal(mock.header('Vercel-CDN-Cache-Control'), 'max-age=25');
+    const journey = mock.body as { id: string; departureDelayMinutes?: number };
+    assert.equal(journey.id, `rmv:${TOKEN}`);
+    assert.equal(journey.departureDelayMinutes, 4);
+  });
+
+  it('accepts a 9,000 character id and rejects malformed and longer ones', async () => {
+    setUpstream({
+      clientFor: stubHafas({
+        vbb: {
+          refreshJourney: async () => {
+            throw new UpstreamTimeoutError(8_000);
+          },
+        },
+      }),
+    });
+    const statusFor = async (id: string) => {
+      const mock = createMockRes();
+      await journeyHandler(createMockReq({ query: { id } }), mock.res);
+      return mock.statusCode;
+    };
+
+    // Past the length check: the 504 is the upstream's.
+    assert.equal(await statusFor(`vbb:${'x'.repeat(9_000)}`), 504);
+    assert.equal(await statusFor(`vbb:${'x'.repeat(10_000)}`), 400);
+    // The id of a connection from a network without tokens.
+    assert.equal(await statusFor('2026-11-12T19:36:00+01:00-0'), 400);
   });
 });
 

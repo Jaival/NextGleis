@@ -11,6 +11,7 @@ export const en = {
   // Tabs
   'tabs.home': 'Home',
   'tabs.routes': 'Routes',
+  'tabs.trips': 'Trips',
   'tabs.settings': 'Settings',
 
   // Shared
@@ -157,6 +158,17 @@ export const en = {
   'journey.goneTitle': 'Connection not available',
   'journey.goneMessage': 'It may have left already. Go back and search again.',
 
+  'journey.save': 'Save this connection',
+  'journey.unsave': 'Remove this connection from Trips',
+
+  // Saved trips
+  'trips.title': 'Trips',
+  'trips.emptyTitle': 'No saved trips',
+  'trips.emptyMessage':
+    'Open a connection in Routes and tap the bookmark. It stays here with its date, times and platforms.',
+  'trips.ends': (from: string, to: string) => `${from} → ${to}`,
+  'trips.stale': (day: string, time: string) => `No live data. Last update: ${day}, ${time}.`,
+
   // Trip
   'trip.openHint': 'Shows every stop of this service',
   'trip.fallbackTitle': 'Trip',
@@ -278,7 +290,7 @@ export const en = {
     'Shows stops near you on Home and lets Routes start from where you are. When off, the app never reads your position.',
   'settings.locationBlocked': 'Location access is blocked in your system settings.',
   'settings.privacyText':
-    'No account is required. Favorite stations, favorite routes, and preferences are stored only on this device. If you use "Nearby" or "Current location" in Routes, your location is sent to the NextGleis server once to find stops and is not stored.',
+    'No account is required. Favorite stations, favorite routes, saved trips, and preferences are stored only on this device. To update a saved trip, the app asks the NextGleis server for that connection. If you use "Nearby" or "Current location" in Routes, your location is sent to the NextGleis server once to find stops and is not stored.',
   'settings.diagnostics': 'Send error reports',
   'settings.diagnosticsText':
     'Sends error reports and start-up times to help fix problems. No stops, searches, routes or location.',

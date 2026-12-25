@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppSettings, FavoriteRoute, FavoriteStation, RecentStop } from '@/types';
+import type { AppSettings, FavoriteRoute, FavoriteStation, RecentStop, SavedTrip } from '@/types';
 import { SKINS } from './palettes';
 import { sanitizeRecentStops } from './recentStops';
 
 const FAVORITES_KEY = 'favorites';
 const FAVORITE_ROUTES_KEY = 'favoriteRoutes';
 const RECENT_STOPS_KEY = 'recentStops';
+const SAVED_TRIPS_KEY = 'savedTrips';
 const SETTINGS_KEY = 'settings';
 
 // A half-written or hand-edited value would otherwise throw out of JSON.parse
@@ -58,6 +59,15 @@ export async function getRecentStops(): Promise<RecentStop[]> {
 
 export async function saveRecentStops(stops: RecentStop[]): Promise<void> {
   await writeJson(RECENT_STOPS_KEY, stops);
+}
+
+// Unchecked: the store validates what it loads (sanitizeSavedTrips).
+export function getSavedTrips(): Promise<unknown> {
+  return readJson<unknown>(SAVED_TRIPS_KEY, []);
+}
+
+export async function saveSavedTrips(trips: SavedTrip[]): Promise<void> {
+  await writeJson(SAVED_TRIPS_KEY, trips);
 }
 
 const defaultSettings: AppSettings = {

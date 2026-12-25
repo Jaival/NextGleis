@@ -37,9 +37,9 @@
 
   <h2>What's stored on your device</h2>
   <p>
-    Your favorite stations and routes, and any per-station line filters you set, are stored
-    locally on your device only, using standard on-device storage (AsyncStorage). This data is never uploaded to
-    us or to any third party. It stays on your device until you remove a favorite, clear the
+    Your favorite stations and routes, your saved trips, and any per-station line filters you set, are stored
+    locally on your device only, using standard on-device storage (AsyncStorage). This list is never uploaded to
+    us or to any third party. It stays on your device until you remove it, clear the
     app's storage, or uninstall the app.
   </p>
 
@@ -50,7 +50,8 @@
     backend server. The backend relays it to the public journey planners of German transport
     networks (and, for stations saved in older versions of the app, possibly to Deutsche Bahn's
     Timetables API) to fetch schedule and delay information, and returns the result to the
-    app. No account identifiers, device identifiers, or personal data
+    app. To show current delays for a trip you saved, the app sends that connection's ID the
+    same way; the server does not keep a list of saved trips. No account identifiers, device identifiers, or personal data
     are attached to these requests beyond what's technically necessary to make the network
     request (e.g. your IP address, as with any internet request).
   </p>
