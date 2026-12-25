@@ -1,6 +1,6 @@
 # Things to know — HAFAS and EFA data sources
 
-Search, departure boards, and the Routes tab get their data from the public
+Search, departure boards, and the Plan tab get their data from the public
 journey planners of German transport networks, mostly through the open-source
 [hafas-client](https://github.com/public-transport/hafas-client) library, plus
 four regional EFA (Elektronische Fahrplanauskunft) deployments that fill

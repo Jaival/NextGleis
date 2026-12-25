@@ -6,18 +6,23 @@ import { EmptyState } from '@/components/EmptyState';
 import { FavoriteRouteCard } from '@/components/FavoriteRouteCard';
 import { FavoriteStationCard } from '@/components/FavoriteStationCard';
 import { NearbySection } from '@/components/NearbySection';
+import { SavedTripCard } from '@/components/SavedTripCard';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SearchField } from '@/components/SearchField';
+import { SettingsButton } from '@/components/SettingsButton';
 import { SignHeader } from '@/components/SignHeader';
 import { StationSearchResults } from '@/components/StationSearchResults';
 import { useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { useFavoritesStore } from '@/lib/favoritesStore';
-import { useT } from '@/lib/i18n';
+import { useLanguage, useT } from '@/lib/i18n';
 import { duration, easing } from '@/lib/motion';
 import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { moveItem } from '@/lib/reorder';
+import { nextSavedTrip } from '@/lib/savedTrips';
+import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme } from '@/lib/theme';
+import { formatWallDay } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import { useStationSearch } from '@/lib/useStationSearch';
 import { useTheme } from '@/lib/useTheme';
@@ -44,6 +49,7 @@ export default function HomeScreen() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const t = useT();
+  const language = useLanguage();
   const onboarded = useSettingsStore((s) => s.onboarded);
   const locationEnabled = useSettingsStore((s) => s.locationEnabled);
 
@@ -54,6 +60,7 @@ export default function HomeScreen() {
   const favoriteRoutes = useFavoriteRoutesStore((s) => s.favoriteRoutes);
   const removeFavoriteRoute = useFavoriteRoutesStore((s) => s.removeFavoriteRoute);
   const reorderFavoriteRoutes = useFavoriteRoutesStore((s) => s.reorderFavoriteRoutes);
+  const savedTrips = useSavedTripsStore((s) => s.trips);
   const addRecentStop = useRecentStopsStore((s) => s.addRecentStop);
 
   // Typing in the search field swaps the favourites for matching stops; a
@@ -64,7 +71,10 @@ export default function HomeScreen() {
 
   // The countdowns only tick while a card showing one is in view.
   const isFocused = useIsFocused();
-  const now = useNow(isFocused && !searching && favoriteRoutes.length > 0);
+  const now = useNow(
+    isFocused && !searching && (favoriteRoutes.length > 0 || savedTrips.length > 0),
+  );
+  const nextTrip = nextSavedTrip(savedTrips, now);
 
   const [revealing, setRevealing] = useState(() => !launchRevealed);
   useEffect(() => {
@@ -144,7 +154,7 @@ export default function HomeScreen() {
   return (
     // The header owns the top inset.
     <ScreenContainer edges={[]}>
-      <SignHeader title="NextGleis">
+      <SignHeader title="NextGleis" right={<SettingsButton />}>
         <SearchField
           tone="header"
           value={input}
@@ -178,6 +188,16 @@ export default function HomeScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
+          {nextTrip ? (
+            <Section
+              title={t('home.nextTrip', formatWallDay(nextTrip.journey.departure, language, t))}
+              count={0}
+              styles={styles}
+            >
+              <SavedTripCard trip={nextTrip} now={now} subscribed={isFocused} />
+            </Section>
+          ) : null}
+
           {locationEnabled ? (
             <Section title={t('nearby.title')} count={0} styles={styles}>
               <NearbySection onOpen={(stop) => openBoard(stop.evaNo, stop.name)} />
@@ -267,7 +287,10 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <View style={styles.section}>
+    // Not collapsable: a flattened section makes the cards' position relative to the
+    // whole page, so anything that changes height above them starts their layout
+    // animation. One interrupted at launch left the cards over the section above.
+    <View collapsable={false} style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>
           {title}

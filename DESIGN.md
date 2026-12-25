@@ -11,8 +11,9 @@
 
 Picked by the owner from the prototypes in `docs/design/prototypes/`. The build order is in `plans/010-layouts-trips-and-features.md`.
 
-- **Navigation: three tabs, Now, Plan, Trips.** Settings becomes an icon on the screen, not a tab. The one-screen option was rejected; it hid saved trips, which are needed for planning.
+- **Navigation: three tabs, Now, Plan, Trips.** Settings is an icon in the header of each tab, not a tab. The one-screen option was rejected; it hid saved trips, which are needed for planning.
 - **Layouts: Anzeiger and Netzplan, both kept, Bahnsteig removed.** Each has its own strengths, so the rider chooses. They are different layouts, not colour skins: Anzeiger is rows on a board, Netzplan is lines with stops. Both have the same tabs and behaviour. This replaces the rule "a skin never changes layout" from `plans/009-ui-skins-redesign.md`.
+- **Material guidelines** set how the app behaves: native tab bar and back gesture, 48 dp touch targets, bottom sheets, states, short motion. The colours, fonts, shapes and rows are our own. A Material floating toolbar is for actions on a page, not for tabs, so it comes only to the connection screen, with Save, Share and Remind me.
 - **Saved trips** keep the exact connection: date, times, platforms and changes.
 - **Features to build:** minimum time to change trains; reminder to leave, with fixed and custom times; Home and Work places with "Take me home"; share a trip as text.
 - **The reminder counts from the departure of the first train,** not from the walk to the stop.
