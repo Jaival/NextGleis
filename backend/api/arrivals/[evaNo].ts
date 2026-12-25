@@ -2,10 +2,10 @@ import { fromBerlinWallClock } from '../../lib/berlinTime.js';
 import { cached } from '../../lib/cache.js';
 import { hafasArrivalBoard } from '../../lib/hafas/board.js';
 import { preferOwner } from '../../lib/hafas/resolve.js';
-import { apiHandler, cacheOnCdn, parseOptionalCoordinates, queryParam } from '../../lib/http.js';
+import { apiHandler, cacheOnCdn, queryParam } from '../../lib/http.js';
 import { parseStopId } from '../../lib/stopId.js';
 
-// GET /api/arrivals/<stop id>[?when=<Berlin wall-clock>][&lat=<lat>&lon=<lon>] — see the board route.
+// GET /api/arrivals/<stop id>[?when=<Berlin wall-clock>] — see the board route.
 export default apiHandler(async (req, res) => {
   const stopId = queryParam(req, 'evaNo');
   const stop = stopId ? parseStopId(stopId) : null;
@@ -26,14 +26,9 @@ export default apiHandler(async (req, res) => {
     res.status(400).json({ error: 'Malformed "when"' });
     return;
   }
-  const coordinates = parseOptionalCoordinates(req, 'lat', 'lon');
-  if (coordinates === null) {
-    res.status(400).json({ error: 'Malformed "lat" / "lon" parameters' });
-    return;
-  }
 
   const rows = await cached(`arrivals:${stopId}@${whenParam ?? 'now'}`, 25_000, async () =>
-    hafasArrivalBoard(await preferOwner(stop.ref, coordinates), when),
+    hafasArrivalBoard(await preferOwner(stop.ref), when),
   );
   cacheOnCdn(res, 25);
   res.status(200).json(rows);

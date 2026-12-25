@@ -4,7 +4,7 @@ import { DbApiError } from './dbClient.js';
 import { EfaRequestError } from './efa/request.js';
 import type { Coordinates } from './hafas/geo.js';
 import { UpstreamTimeoutError } from './hafas/networks.js';
-import { StopNotFoundError } from './hafas/resolve.js';
+import { EndpointLocateError, StopNotFoundError } from './hafas/resolve.js';
 
 // The helpers Vercel's Node runtime adds to every request and response. Typed
 // here instead of through @vercel/node, which supplied only these types and
@@ -167,11 +167,21 @@ export function parseOptionalCoordinates(
 
 // hafas-client tags the errors it understood (the network answered with an
 // error); anything else — a host that's down, a DNS failure — is a plain Error.
-function isHafasError(err: unknown): err is Error & { code?: string } {
+export function isHafasError(err: unknown): err is Error & { code?: string; hafasCode?: string } {
   return err instanceof Error && (err as { isHafasError?: boolean }).isHafasError === true;
 }
 
+// Semantic / client-level HAFAS responses (e.g. H890 no connections found,
+// H895 stops too close, H9380 same station) prove the server answered cleanly
+// and must never trip the circuit breaker.
+const CLIENT_HAFAS_CODES = new Set(['NOT_FOUND', 'INVALID_REQUEST', 'LOCATION']);
+
+export function isClientHafasError(err: unknown): boolean {
+  return isHafasError(err) && err.code !== undefined && CLIENT_HAFAS_CODES.has(err.code);
+}
+
 export function sendError(res: ApiResponse, err: unknown): void {
+  if (err instanceof EndpointLocateError) err = err.cause;
   if (err instanceof DbApiError) {
     // A 401/403 here is the server's own credential problem, not the client's,
     // so only "not found" passes through and the detail stays in the log.

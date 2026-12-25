@@ -9,6 +9,7 @@ import {
   type RawHafasCandidate,
 } from './hafas/search.js';
 import { beginNetworkCall, type AnyNetworkId, type NetworkCallPermit } from './health.js';
+import { isClientHafasError, isHafasError } from './http.js';
 import { type Candidate, SAME_STOP_METRES } from './searchCandidate.js';
 import { tokenize } from './searchText.js';
 import type { StationSearchResult } from '../types/index.js';
@@ -24,16 +25,20 @@ type DispatchedTask = {
   id: AnyNetworkId;
   permit: NetworkCallPermit;
   settled: boolean;
+  commitEmpty(): void;
   run(signal: AbortSignal): Promise<() => void>;
 };
+
+type CutoffReason = 'complete' | 'grace' | 'budget';
 
 async function gatherCandidates(
   query: string,
   tokens: string[],
-): Promise<{ hafas: Candidate[]; efa: Candidate[] }> {
+): Promise<{ hafas: Candidate[]; efa: Candidate[]; answeredCount: number; partial: boolean }> {
   const hafasResults = new Map<NetworkId, RawHafasCandidate[] | null>();
   const efaResults = new Map<EfaNetworkId, Candidate[] | null>();
   const dispatched: DispatchedTask[] = [];
+  const totalNetworks = NETWORKS.length + EFA_NETWORKS.length;
 
   for (const network of NETWORKS) {
     const permit = beginNetworkCall(network.id);
@@ -45,6 +50,7 @@ async function gatherCandidates(
       id: network.id,
       permit,
       settled: false,
+      commitEmpty: () => hafasResults.set(network.id, []),
       async run(signal) {
         const candidates = await searchHafasNetwork(network, query, tokens, signal);
         return () => hafasResults.set(network.id, candidates);
@@ -62,6 +68,7 @@ async function gatherCandidates(
       id: network.id,
       permit,
       settled: false,
+      commitEmpty: () => efaResults.set(network.id, []),
       async run(signal) {
         const candidates = await searchEfaNetwork(network, query, tokens, signal);
         return () => efaResults.set(network.id, candidates);
@@ -70,37 +77,45 @@ async function gatherCandidates(
   }
 
   if (dispatched.length === 0) {
-    return { hafas: [], efa: [] };
+    return { hafas: [], efa: [], answeredCount: 0, partial: true };
   }
 
   const quorum = Math.ceil(dispatched.length / 2);
   const cutoffController = new AbortController();
+  let answeredCount = 0;
 
   await new Promise<void>((resolve) => {
     let finished = false;
     let settledCount = 0;
-    let answeredCount = 0;
     let graceTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const finish = (timedOut: boolean) => {
+    const finish = (reason: CutoffReason) => {
       if (finished) return;
       finished = true;
       clearTimeout(budgetTimer);
       if (graceTimer) clearTimeout(graceTimer);
 
-      if (timedOut) {
+      if (reason !== 'complete') {
         for (const task of dispatched) {
           if (task.settled) continue;
           task.settled = true;
-          task.permit.recordTimeout();
-          console.warn(`[search] ${task.id} timed out (straggler cutoff)`);
+          if (reason === 'budget') {
+            task.permit.recordTimeout();
+            console.warn(`[search] ${task.id} timed out (budget cutoff)`);
+          } else {
+            // Cancel without tripping the circuit or leaving background timers
+            // alive past the HTTP response (which would freeze/resume on Vercel
+            // and falsely trip healthy networks).
+            task.permit.cancel();
+            console.warn(`[search] ${task.id} cut off (grace window)`);
+          }
         }
         cutoffController.abort(new UpstreamTimeoutError(SEARCH_BUDGET_MS));
       }
       resolve();
     };
 
-    const budgetTimer = setTimeout(() => finish(true), SEARCH_BUDGET_MS);
+    const budgetTimer = setTimeout(() => finish('budget'), SEARCH_BUDGET_MS);
 
     for (const task of dispatched) {
       Promise.resolve()
@@ -114,19 +129,31 @@ async function gatherCandidates(
             settledCount += 1;
             answeredCount += 1;
             if (settledCount === dispatched.length) {
-              finish(false);
+              finish('complete');
             } else if (!graceTimer && answeredCount >= quorum) {
-              graceTimer = setTimeout(() => finish(true), STRAGGLER_GRACE_MS);
+              graceTimer = setTimeout(() => finish('grace'), STRAGGLER_GRACE_MS);
             }
           },
           (err: unknown) => {
             if (finished || task.settled) return;
             task.settled = true;
-            task.permit.recordFailure(err);
-            console.warn(`[search] ${task.id} failed:`, err instanceof Error ? err.message : err);
+            if (isHafasError(err) && err.code === 'NOT_FOUND') {
+              // HAFAS maps "no results found" (NO_MATCH) to NOT_FOUND: the
+              // server answered cleanly with an empty list.
+              task.commitEmpty();
+              task.permit.recordSuccess();
+              answeredCount += 1;
+            } else if (isClientHafasError(err)) {
+              task.permit.recordSuccess();
+            } else {
+              task.permit.recordFailure(err);
+              console.warn(`[search] ${task.id} failed:`, err instanceof Error ? err.message : err);
+            }
             settledCount += 1;
             if (settledCount === dispatched.length) {
-              finish(false);
+              finish('complete');
+            } else if (!graceTimer && answeredCount >= quorum) {
+              graceTimer = setTimeout(() => finish('grace'), STRAGGLER_GRACE_MS);
             }
           },
         );
@@ -136,12 +163,23 @@ async function gatherCandidates(
   return {
     hafas: resolveHafasCandidates(hafasResults),
     efa: EFA_NETWORKS.flatMap((network) => efaResults.get(network.id) ?? []),
+    answeredCount,
+    partial: answeredCount < totalNetworks,
   };
 }
 
-export async function searchStops(query: string): Promise<StationSearchResult[]> {
+export type StopSearchOutcome = {
+  results: StationSearchResult[];
+  partial: boolean;
+};
+
+export async function searchStopsDetailed(query: string): Promise<StopSearchOutcome> {
   const tokens = tokenize(query);
-  const { hafas, efa } = await gatherCandidates(query, tokens);
+  const { hafas, efa, answeredCount, partial } = await gatherCandidates(query, tokens);
+
+  if (answeredCount === 0) {
+    throw new UpstreamTimeoutError(SEARCH_BUDGET_MS);
+  }
 
   // The four EFA networks exist specifically to cover the one real gap in
   // HAFAS's index (see THINGS_TO_KNOW.md): inside their area they have every
@@ -177,11 +215,18 @@ export async function searchStops(query: string): Promise<StationSearchResult[]>
     primeStopCoordinates(c.stopId, c.coordinates);
   }
 
-  return results.map((c) => ({
-    evaNo: c.stopId,
-    name: c.name,
-    network: c.sourceLabel,
-    latitude: c.coordinates.latitude,
-    longitude: c.coordinates.longitude,
-  }));
+  return {
+    results: results.map((c) => ({
+      evaNo: c.stopId,
+      name: c.name,
+      network: c.sourceLabel,
+      latitude: c.coordinates.latitude,
+      longitude: c.coordinates.longitude,
+    })),
+    partial,
+  };
+}
+
+export async function searchStops(query: string): Promise<StationSearchResult[]> {
+  return (await searchStopsDetailed(query)).results;
 }

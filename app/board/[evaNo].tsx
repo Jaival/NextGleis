@@ -133,8 +133,6 @@ export default function BoardScreen() {
       return next && next > (lastParam ?? '') ? next : undefined;
     },
     enabled: Boolean(evaNo) && (mode === 'departures' || arrivalsSupported),
-    retry: (failureCount, err) =>
-      !(err instanceof ApiError && err.status === 404) && failureCount < 1,
     // A board under the trip screen (or after leaving it) shouldn't keep
     // polling; on return it refetches once if stale.
     subscribed: isFocused,

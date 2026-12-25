@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import type { HafasClient } from 'hafas-client';
-import arrivalsHandler from '../api/arrivals/[evaNo].js';
 import boardHandler from '../api/board/[evaNo].js';
 import journeysHandler from '../api/journeys.js';
 import nearbyHandler from '../api/nearby.js';
@@ -45,19 +44,6 @@ function sampleDepartures() {
       },
     ],
   } as unknown as Awaited<ReturnType<NonNullable<HafasClient['departures']>>>;
-}
-
-function sampleArrivals() {
-  return {
-    arrivals: [
-      {
-        tripId: 'a-1',
-        line: { productName: 'RE', name: 'RE 1', product: 'regional' },
-        origin: { type: 'stop', name: 'Magdeburg Hbf' },
-        plannedWhen: '2026-10-09T12:40:00+02:00',
-      },
-    ],
-  } as unknown as Awaited<ReturnType<NonNullable<HafasClient['arrivals']>>>;
 }
 
 describe('stop coordinates and board preferOwner caching', () => {
@@ -181,117 +167,36 @@ describe('stop coordinates and board preferOwner caching', () => {
     assert.equal(rmvDeparturesCalls, 1);
   });
 
-  it('skips stop() lookups on cold board and arrivals loads when lat/lon are supplied, and excludes them from cache key', async () => {
-    let rmvStopCalls = 0;
-    let rmvDeparturesCalls = 0;
-    let rmvArrivalsCalls = 0;
-
-    setUpstream({
-      clientFor: stubHafas({
-        rmv: {
-          stop: async () => {
-            rmvStopCalls += 1;
-            throw new Error('stop() should not be called when lat/lon are supplied');
-          },
-          departures: async () => {
-            rmvDeparturesCalls += 1;
-            return sampleDepartures();
-          },
-          arrivals: async () => {
-            rmvArrivalsCalls += 1;
-            return sampleArrivals();
-          },
-        },
-      }),
-    });
-
-    const boardWithCoords = createMockRes();
-    await boardHandler(
-      createMockReq({ query: { evaNo: 'rmv:3000010', lat: '50.1071', lon: '8.6638' } }),
-      boardWithCoords.res,
-    );
-    assert.equal(boardWithCoords.statusCode, 200);
-    assert.equal(rmvStopCalls, 0);
-    assert.equal(rmvDeparturesCalls, 1);
-
-    // Repeat without lat/lon shares the exact same cache entry.
-    const boardWithoutCoords = createMockRes();
-    await boardHandler(createMockReq({ query: { evaNo: 'rmv:3000010' } }), boardWithoutCoords.res);
-    assert.equal(boardWithoutCoords.statusCode, 200);
-    assert.equal(rmvDeparturesCalls, 1);
-
-    const arrivalsWithCoords = createMockRes();
-    await arrivalsHandler(
-      createMockReq({ query: { evaNo: 'rmv:3000010', lat: '50.1071', lon: '8.6638' } }),
-      arrivalsWithCoords.res,
-    );
-    assert.equal(arrivalsWithCoords.statusCode, 200);
-    assert.equal(rmvStopCalls, 0);
-    assert.equal(rmvArrivalsCalls, 1);
-
-    // Half-pair or invalid coordinates return 400.
-    for (const query of [
-      { evaNo: 'rmv:3000010', lat: '50.1071' },
-      { evaNo: 'rmv:3000010', lon: '8.6638' },
-      { evaNo: 'rmv:3000010', lat: '95', lon: '8.6638' },
-      { evaNo: 'rmv:3000010', lat: 'abc', lon: '8.6638' },
-    ]) {
-      const badBoard = createMockRes();
-      await boardHandler(createMockReq({ query }), badBoard.res);
-      assert.equal(badBoard.statusCode, 400);
-
-      const badArrivals = createMockRes();
-      await arrivalsHandler(createMockReq({ query }), badArrivals.res);
-      assert.equal(badArrivals.statusCode, 400);
-    }
-  });
-
-  it('skips preferOwner stop() lookups on cold board loads for non-fallback networks', async () => {
+  it('re-points an out-of-region trip stop from a non-fallback network (vbb) to its owning network (nahsh)', async () => {
     let vbbStopCalls = 0;
     let vbbDeparturesCalls = 0;
+    let nahshNearbyCalls = 0;
+    let nahshDeparturesCalls = 0;
 
     setUpstream({
       clientFor: stubHafas({
         vbb: {
           stop: async () => {
             vbbStopCalls += 1;
-            throw new Error('cold board on non-fallback network should not call stop()');
+            return {
+              type: 'stop',
+              id: '8002549',
+              name: 'Hamburg Hbf',
+              location: { type: 'location', latitude: 53.553, longitude: 10.0067 },
+            };
           },
           departures: async () => {
             vbbDeparturesCalls += 1;
             return sampleDepartures();
           },
         },
-      }),
-    });
-
-    const res = createMockRes();
-    await boardHandler(createMockReq({ query: { evaNo: 'vbb:900100003' } }), res.res);
-    assert.equal(res.statusCode, 200);
-    assert.equal(vbbStopCalls, 0);
-    assert.equal(vbbDeparturesCalls, 1);
-  });
-
-  it('still re-points a fallback stop to its owning network using supplied coordinates with 0 stop() calls', async () => {
-    let insaStopCalls = 0;
-    let rmvNearbyCalls = 0;
-    let rmvDeparturesCalls = 0;
-
-    setUpstream({
-      clientFor: stubHafas({
-        insa: {
-          stop: async () => {
-            insaStopCalls += 1;
-            throw new Error('stop() should not be called when coordinates are supplied');
-          },
-        },
-        rmv: {
+        nahsh: {
           nearby: async () => {
-            rmvNearbyCalls += 1;
-            return [{ type: 'stop', id: '3000010', name: 'Frankfurt (Main) Hbf' }];
+            nahshNearbyCalls += 1;
+            return [{ type: 'stop', id: '8002549', name: 'Hamburg Hbf' }];
           },
           departures: async () => {
-            rmvDeparturesCalls += 1;
+            nahshDeparturesCalls += 1;
             return sampleDepartures();
           },
         },
@@ -299,14 +204,12 @@ describe('stop coordinates and board preferOwner caching', () => {
     });
 
     const res = createMockRes();
-    await boardHandler(
-      createMockReq({ query: { evaNo: 'insa:8000105', lat: '50.1071', lon: '8.6638' } }),
-      res.res,
-    );
+    await boardHandler(createMockReq({ query: { evaNo: 'vbb:8002549' } }), res.res);
     assert.equal(res.statusCode, 200);
-    assert.equal(insaStopCalls, 0);
-    assert.equal(rmvNearbyCalls, 1);
-    assert.equal(rmvDeparturesCalls, 1);
+    assert.equal(vbbStopCalls, 1);
+    assert.equal(nahshNearbyCalls, 1);
+    assert.equal(nahshDeparturesCalls, 1);
+    assert.equal(vbbDeparturesCalls, 0);
   });
 });
 
@@ -368,48 +271,81 @@ describe('GET /api/journeys coordinate passthrough', () => {
     assert.equal(upstreamCalled, false);
   });
 
-  it('skips stop() lookups on cross-network journeys when coordinates are supplied, and shares cache key without them', async () => {
+  it('skips stop() lookups on cross-network journeys when coordinates are supplied and isolates caches by coordinates', async () => {
     let rmvStopCalls = 0;
     let vbnStopCalls = 0;
     let nearbyCalls = 0;
     let journeysCalls = 0;
+    const routedToIds: string[] = [];
 
     setUpstream({
       clientFor: stubHafas({
         rmv: {
           stop: async () => {
             rmvStopCalls += 1;
-            throw new Error('rmv.stop() should not be called');
+            return {
+              type: 'stop',
+              id: '3000010',
+              name: 'Frankfurt (Main) Hbf',
+              location: { type: 'location', latitude: 50.1071, longitude: 8.6638 },
+            };
           },
-          nearby: async () => {
+          nearby: async (loc) => {
             nearbyCalls += 1;
-            return [{ type: 'stop', id: '3099999', name: 'Bremen Hbf' }];
+            const lat = (loc as { latitude: number }).latitude;
+            return lat < 49
+              ? [{ type: 'stop', id: '3099991', name: 'Wrong Munich Stop' }]
+              : [{ type: 'stop', id: '3099999', name: 'Bremen Hbf' }];
           },
           journeys: async (fromId, toId) => {
             journeysCalls += 1;
             assert.equal(fromId, '3000010');
-            assert.equal(toId, '3099999');
-            return sampleJourneyResult('Frankfurt (Main) Hbf', 'Bremen Hbf');
+            routedToIds.push(String(toId));
+            return sampleJourneyResult(
+              'Frankfurt (Main) Hbf',
+              toId === '3099991' ? 'Wrong Munich Stop' : 'Bremen Hbf',
+            );
           },
         },
         vbn: {
           stop: async () => {
             vbnStopCalls += 1;
-            throw new Error('vbn.stop() should not be called');
+            return {
+              type: 'stop',
+              id: '8000050',
+              name: 'Bremen Hbf',
+              location: { type: 'location', latitude: 53.0835, longitude: 8.8138 },
+            };
           },
-          nearby: async () => {
-            nearbyCalls += 1;
-            return [{ type: 'stop', id: '8000105', name: 'Frankfurt (Main) Hbf' }];
-          },
-          journeys: async () => {
-            journeysCalls += 1;
-            return sampleJourneyResult('Frankfurt (Main) Hbf', 'Bremen Hbf');
-          },
+          nearby: async () => [{ type: 'stop', id: '8000105', name: 'Frankfurt (Main) Hbf' }],
+          journeys: async () => sampleJourneyResult('Frankfurt (Main) Hbf', 'Bremen Hbf'),
         },
       }),
     });
 
-    const first = createMockRes();
+    // Caller with wrong coordinates cannot poison the shared 24h `find:` or 60s journey cache.
+    const poisoned = createMockRes();
+    await journeysHandler(
+      createMockReq({
+        query: {
+          from: 'rmv:3000010',
+          to: 'vbn:8000050',
+          fromLat: '50.1071',
+          fromLon: '8.6638',
+          toLat: '48.1402',
+          toLon: '11.5583',
+          paged: '1',
+        },
+      }),
+      poisoned.res,
+    );
+    assert.equal(poisoned.statusCode, 200);
+    assert.equal(rmvStopCalls, 0);
+    assert.equal(vbnStopCalls, 0);
+    assert.equal(routedToIds[0], '3099991');
+
+    // Legitimate caller with correct Bremen coordinates gets Bremen, still with 0 stop() calls.
+    const correct = createMockRes();
     await journeysHandler(
       createMockReq({
         query: {
@@ -422,24 +358,24 @@ describe('GET /api/journeys coordinate passthrough', () => {
           paged: '1',
         },
       }),
-      first.res,
+      correct.res,
     );
-
-    assert.equal(first.statusCode, 200);
+    assert.equal(correct.statusCode, 200);
     assert.equal(rmvStopCalls, 0);
     assert.equal(vbnStopCalls, 0);
-    assert.equal(nearbyCalls, 1);
-    assert.equal(journeysCalls, 1);
+    assert.equal(routedToIds[1], '3099999');
 
-    // An older client querying the same stops without coordinates hits the exact same cache entry.
-    const second = createMockRes();
+    // Older client without coordinates resolves via trusted locate() and is also unpoisoned.
+    const legacy = createMockRes();
     await journeysHandler(
       createMockReq({ query: { from: 'rmv:3000010', to: 'vbn:8000050', paged: '1' } }),
-      second.res,
+      legacy.res,
     );
-    assert.equal(second.statusCode, 200);
-    assert.equal(journeysCalls, 1);
-    assert.deepEqual(second.body, first.body);
+    assert.equal(legacy.statusCode, 200);
+    assert.equal(vbnStopCalls, 1);
+    assert.equal(routedToIds[2], '3099999');
+    assert.equal(nearbyCalls, 3);
+    assert.equal(journeysCalls, 3);
   });
 });
 
@@ -999,5 +935,218 @@ describe('GET /api/journeys circuit-breaker & hedged cross-network routing', () 
     assert.equal(res.statusCode, 504);
     assert.equal(rmvCalls, 1);
     assert.equal(vbnCalls, 0);
+  });
+
+  it('does not trip circuit breakers on semantic HAFAS NOT_FOUND / INVALID_REQUEST responses', async () => {
+    const hafasError = (code: string, message: string) =>
+      Object.assign(new Error(message), { isHafasError: true, code });
+
+    let rmvCalls = 0;
+    let insaCalls = 0;
+
+    setUpstream({
+      clientFor: stubHafas({
+        rmv: {
+          journeys: async () => {
+            rmvCalls += 1;
+            throw hafasError('NOT_FOUND', 'H890: No connections found');
+          },
+        },
+        insa: {
+          nearby: async () => [{ type: 'stop', id: '8000105', name: 'Stop' }],
+          journeys: async () => {
+            insaCalls += 1;
+            throw hafasError('INVALID_REQUEST', 'H895: Stops too near');
+          },
+        },
+      }),
+    });
+
+    for (let i = 0; i < 3; i += 1) {
+      const res = createMockRes();
+      await journeysHandler(
+        createMockReq({
+          query: {
+            from: 'rmv:3000010',
+            to: `rmv:300001${i}`,
+            fromLat: '50.1071',
+            fromLon: '8.6638',
+            toLat: '50.1072',
+            toLon: '8.6639',
+          },
+        }),
+        res.res,
+      );
+      assert.equal(res.statusCode, 404);
+    }
+
+    assert.equal(rmvCalls, 3);
+    assert.equal(insaCalls, 3);
+  });
+
+  it('attributes a hung origin locate() timeout only to the origin network, not healthy routing candidates', async () => {
+    let insaJourneysCalls = 0;
+
+    setUpstream({
+      clientFor: stubHafas({
+        rmv: {
+          stop: async () => {
+            throw new UpstreamTimeoutError(3_000);
+          },
+          journeys: async () => {
+            throw new UpstreamTimeoutError(12_000);
+          },
+        },
+        vbb: {
+          stop: async () => ({
+            type: 'stop',
+            id: '900003201',
+            name: 'Berlin Hbf',
+            location: { type: 'location', latitude: 52.525, longitude: 13.369 },
+          }),
+        },
+        insa: {
+          nearby: async () => [{ type: 'stop', id: '8011160', name: 'Berlin Hbf' }],
+          journeys: async () => {
+            insaJourneysCalls += 1;
+            return sampleJourneyResult('Leipzig Hbf', 'Berlin Hbf');
+          },
+        },
+      }),
+    });
+
+    // Legacy request without coordinates where RMV times out on locate() and journeys().
+    const failed = createMockRes();
+    await journeysHandler(
+      createMockReq({ query: { from: 'rmv:3000010', to: 'vbb:900003201' } }),
+      failed.res,
+    );
+    assert.equal(failed.statusCode, 504);
+
+    // INSA must still be healthy and immediately serve a subsequent route.
+    const healthy = createMockRes();
+    await journeysHandler(
+      createMockReq({
+        query: {
+          from: 'insa:8010205',
+          to: 'vbb:900003201',
+          fromLat: '51.3455',
+          fromLon: '12.3821',
+          toLat: '52.525',
+          toLon: '13.369',
+        },
+      }),
+      healthy.res,
+    );
+    assert.equal(healthy.statusCode, 200);
+    assert.equal(insaJourneysCalls, 1);
+  });
+
+  it('routes Munich EFA-to-EFA trips through sbahn-muenchen first before Germany-wide fallbacks', async () => {
+    let sbahnCalls = 0;
+    let insaCalls = 0;
+
+    setUpstream({
+      clientFor: stubHafas({
+        'sbahn-muenchen': {
+          nearby: async (loc) => {
+            const lat = (loc as { latitude: number }).latitude;
+            return lat > 48.138
+              ? [{ type: 'stop', id: '8000261', name: 'München Hbf' }]
+              : [{ type: 'stop', id: '8004135', name: 'München Marienplatz' }];
+          },
+          journeys: async (fromId, toId) => {
+            sbahnCalls += 1;
+            assert.equal(fromId, '8000261');
+            assert.equal(toId, '8004135');
+            return sampleJourneyResult('München Hbf', 'München Marienplatz', 'S 1');
+          },
+        },
+        insa: {
+          nearby: async () => {
+            insaCalls += 1;
+            return [];
+          },
+        },
+      }),
+    });
+
+    const res = createMockRes();
+    await journeysHandler(
+      createMockReq({
+        query: {
+          from: 'mvv:de:09162:6',
+          to: 'mvv:de:09162:2',
+          fromLat: '48.1402',
+          fromLon: '11.5583',
+          toLat: '48.1372',
+          toLon: '11.5755',
+          paged: '1',
+        },
+      }),
+      res.res,
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(sbahnCalls, 1);
+    assert.equal(insaCalls, 0);
+  });
+
+  it('still falls back via locate() on a same-network journeys() timeout when no coordinates were supplied', async () => {
+    let vbbStopCalls = 0;
+    let vbbJourneysCalls = 0;
+    let insaJourneysCalls = 0;
+
+    setUpstream({
+      clientFor: stubHafas({
+        vbb: {
+          stop: async (id) => {
+            vbbStopCalls += 1;
+            return id === '900100003'
+              ? {
+                  type: 'stop',
+                  id: '900100003',
+                  name: 'Alexanderplatz',
+                  location: { type: 'location', latitude: 52.5215, longitude: 13.4113 },
+                }
+              : {
+                  type: 'stop',
+                  id: '900003201',
+                  name: 'Berlin Hbf',
+                  location: { type: 'location', latitude: 52.525, longitude: 13.369 },
+                };
+          },
+          journeys: async () => {
+            vbbJourneysCalls += 1;
+            throw new UpstreamTimeoutError(12_000);
+          },
+        },
+        insa: {
+          nearby: async (loc) => {
+            const lon = (loc as { longitude: number }).longitude;
+            return lon > 13.4
+              ? [{ type: 'stop', id: '8089001', name: 'Alexanderplatz' }]
+              : [{ type: 'stop', id: '8011160', name: 'Berlin Hbf' }];
+          },
+          journeys: async () => {
+            insaJourneysCalls += 1;
+            return sampleJourneyResult('Alexanderplatz', 'Berlin Hbf', 'RE 1');
+          },
+        },
+      }),
+    });
+
+    // Legacy / Home favorite route request without coordinates: VBB journeys()
+    // times out and trips VBB's circuit, yet locate() still runs stop() so INSA
+    // can serve the fallback route.
+    const res = createMockRes();
+    await journeysHandler(
+      createMockReq({ query: { from: 'vbb:900100003', to: 'vbb:900003201', paged: '1' } }),
+      res.res,
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(vbbJourneysCalls, 1);
+    assert.equal(vbbStopCalls, 2);
+    assert.equal(insaJourneysCalls, 1);
   });
 });

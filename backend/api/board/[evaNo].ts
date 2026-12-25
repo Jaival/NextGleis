@@ -3,19 +3,14 @@ import { cached } from '../../lib/cache.js';
 import { efaBoard } from '../../lib/efa/board.js';
 import { hasDbCredentials } from '../../lib/env.js';
 import { hafasBoard } from '../../lib/hafas/board.js';
-import type { Coordinates } from '../../lib/hafas/geo.js';
 import { preferOwner, resolveEva } from '../../lib/hafas/resolve.js';
-import { apiHandler, cacheOnCdn, parseOptionalCoordinates, queryParam } from '../../lib/http.js';
+import { apiHandler, cacheOnCdn, queryParam } from '../../lib/http.js';
 import { parseStopId, type ParsedStopId } from '../../lib/stopId.js';
 import { timetablesBoard } from '../../lib/timetables.js';
 import type { DepartureRow } from '../../types/index.js';
 
-async function loadBoard(
-  stop: ParsedStopId,
-  when: Date | undefined,
-  coordinates?: Coordinates,
-): Promise<DepartureRow[]> {
-  if (stop.kind === 'hafas') return hafasBoard(await preferOwner(stop.ref, coordinates), when);
+async function loadBoard(stop: ParsedStopId, when: Date | undefined): Promise<DepartureRow[]> {
+  if (stop.kind === 'hafas') return hafasBoard(await preferOwner(stop.ref), when);
   if (stop.kind === 'efa') return efaBoard(stop.ref, when);
 
   // A favorite saved under the old DB Timetables API. HAFAS is tried first so
@@ -33,7 +28,7 @@ async function loadBoard(
   return hafasBoard(resolved, when);
 }
 
-// GET /api/board/<stop id>[?when=<Berlin wall-clock, YYYY-MM-DDTHH:mm>][&lat=<lat>&lon=<lon>]
+// GET /api/board/<stop id>[?when=<Berlin wall-clock, YYYY-MM-DDTHH:mm>]
 // `when` starts the two-hour window there instead of now.
 export default apiHandler(async (req, res) => {
   const stopId = queryParam(req, 'evaNo');
@@ -48,14 +43,9 @@ export default apiHandler(async (req, res) => {
     res.status(400).json({ error: 'Malformed "when"' });
     return;
   }
-  const coordinates = parseOptionalCoordinates(req, 'lat', 'lon');
-  if (coordinates === null) {
-    res.status(400).json({ error: 'Malformed "lat" / "lon" parameters' });
-    return;
-  }
 
   const rows = await cached(`board:${stopId}@${whenParam ?? 'now'}`, 25_000, () =>
-    loadBoard(stop, when, coordinates),
+    loadBoard(stop, when),
   );
   cacheOnCdn(res, 25);
   res.status(200).json(rows);

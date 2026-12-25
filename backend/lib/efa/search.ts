@@ -1,7 +1,6 @@
-import { beginNetworkCall } from '../health.js';
 import type { Candidate } from '../searchCandidate.js';
 import { normalizeStopName } from '../searchText.js';
-import { ownerOfEfa, EFA_NETWORKS, type EfaNetwork } from './networks.js';
+import { ownerOfEfa, type EfaNetwork } from './networks.js';
 import { efaRequest } from './request.js';
 import { formatEfaStopId } from './stopId.js';
 import type { EfaLocation, EfaStopFinderResponse } from './types.js';
@@ -57,25 +56,4 @@ export async function searchEfaNetwork(
   return (response.locations ?? []).flatMap(
     (location, rank) => toCandidate(network, location, rank, tokens) ?? [],
   );
-}
-
-// Stops short of the matching-or-all decision — see searchHafasCandidates's
-// comment; ../search.ts makes that call once, across both sources combined.
-export async function searchEfaCandidates(query: string, tokens: string[]): Promise<Candidate[]> {
-  const perNetwork = await Promise.all(
-    EFA_NETWORKS.map(async (network) => {
-      const permit = beginNetworkCall(network.id);
-      if (!permit) return null;
-      try {
-        const result = await searchEfaNetwork(network, query, tokens);
-        permit.recordSuccess();
-        return result;
-      } catch (err) {
-        permit.recordFailure(err);
-        console.warn(`[search] ${network.id} failed:`, err instanceof Error ? err.message : err);
-        return null;
-      }
-    }),
-  );
-  return perNetwork.flatMap((candidates) => candidates ?? []);
 }

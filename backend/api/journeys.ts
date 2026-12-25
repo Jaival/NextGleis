@@ -6,7 +6,7 @@ import {
   type JourneyEndpoint,
   type JourneyQuery,
 } from '../lib/hafas/journeys.js';
-import { resolveEva } from '../lib/hafas/resolve.js';
+import { resolveEva, roundCoordKey } from '../lib/hafas/resolve.js';
 import {
   apiHandler,
   cacheOnCdn,
@@ -85,9 +85,11 @@ export default apiHandler(async (req, res) => {
   }
 
   const regionalOnly = queryParam(req, 'regional') === '1';
+  const fromKey = fromCoords ? `${fromId}@${roundCoordKey(fromCoords)}` : fromId;
+  const toKey = toCoords ? `${toId}@${roundCoordKey(toCoords)}` : toId;
   const key = [
     'journeys',
-    `${fromId}>${toId}`,
+    `${fromKey}>${toKey}`,
     queryParam(req, 'when') ?? '',
     queryParam(req, 'arrival') === '1' ? 'arr' : 'dep',
     queryParam(req, 'earlier') ?? '',

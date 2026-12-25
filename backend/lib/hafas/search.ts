@@ -1,7 +1,6 @@
 import type { Location, Station, Stop } from 'hafas-client';
-import { beginNetworkCall } from '../health.js';
 import { type Candidate, SAME_STOP_METRES } from '../searchCandidate.js';
-import { normalizeStopName, tokenize } from '../searchText.js';
+import { normalizeStopName } from '../searchText.js';
 import { coordinatesOf, metresBetween, type Coordinates } from './geo.js';
 import {
   clientFor,
@@ -122,29 +121,4 @@ export function resolveHafasCandidates(
     priority: c.owner === c.network.id ? 0 : (c.network.fallbackRank ?? 0) + 1,
     matchesQuery: c.matchesQuery,
   }));
-}
-
-// Candidate-gathering only, stopping short of the final cap and mapping to
-// StationSearchResult: ../search.ts needs raw candidates (with coordinates
-// and matchesQuery, not yet cut down to the matching-or-all pool) to combine
-// fairly with EFA's before either decision is made.
-export async function searchHafasCandidates(query: string): Promise<Candidate[]> {
-  const tokens = tokenize(query);
-  const entries = await Promise.all(
-    NETWORKS.map(async (network): Promise<[NetworkId, RawHafasCandidate[] | null]> => {
-      const permit = beginNetworkCall(network.id);
-      if (!permit) return [network.id, null];
-      try {
-        const result = await searchHafasNetwork(network, query, tokens);
-        permit.recordSuccess();
-        return [network.id, result];
-      } catch (err) {
-        permit.recordFailure(err);
-        // One network being slow or down shouldn't empty the search.
-        console.warn(`[search] ${network.id} failed:`, err instanceof Error ? err.message : err);
-        return [network.id, null];
-      }
-    }),
-  );
-  return resolveHafasCandidates(new Map(entries));
 }

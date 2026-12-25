@@ -2,19 +2,26 @@ import type { JourneyPage } from '../../types/index.js';
 import { locateEfa } from '../efa/resolve.js';
 import type { EfaStopRef } from '../efa/stopId.js';
 import { beginNetworkCall, isNetworkAvailable } from '../health.js';
+import { isClientHafasError } from '../http.js';
 import type { Coordinates } from './geo.js';
 import {
   clientFor,
   isNetworkId,
   networkById,
   NETWORKS,
+  ownerOf,
   UpstreamTimeoutError,
   withoutLongDistance,
   withTimeout,
   type NetworkId,
 } from './networks.js';
 import { toJourney } from './normalize.js';
-import { findEfaInNetwork, findInNetwork, StopNotFoundError } from './resolve.js';
+import {
+  EndpointLocateError,
+  findEfaInNetwork,
+  findInNetwork,
+  StopNotFoundError,
+} from './resolve.js';
 import type { StopRef } from './stopId.js';
 
 const JOURNEY_RESULTS = 5;
@@ -125,11 +132,12 @@ async function attemptNetwork(
   const client = clientFor(network);
   if (!client.journeys) return { kind: 'skip' };
 
+  // Page refs (`earlier`/`later`) only work on the issuing network, so always
+  // try it even if a stop-search circuit opened it; normal candidate routing
+  // skips unavailable networks immediately.
   const permit = beginNetworkCall(network);
-  if (!permit) {
-    return isPage
-      ? { kind: 'error', error: new UpstreamTimeoutError(JOURNEYS_TIMEOUT_MS) }
-      : { kind: 'skip' };
+  if (!permit && !isPage) {
+    return { kind: 'skip' };
   }
 
   try {
@@ -150,7 +158,7 @@ async function attemptNetwork(
       JOURNEYS_TIMEOUT_MS,
       signal,
     );
-    permit.recordSuccess();
+    permit?.recordSuccess();
     const journeys = (result.journeys ?? []).flatMap(
       (journey, index) => toJourney(journey, index, network) ?? [],
     );
@@ -167,30 +175,49 @@ async function attemptNetwork(
     return { kind: 'empty' };
   } catch (err) {
     if (err instanceof HedgeAbortedError || signal?.aborted) {
-      permit.cancel();
+      permit?.cancel();
       return { kind: 'aborted' };
+    }
+    if (err instanceof EndpointLocateError) {
+      // `locate()` already attributed the failure to the endpoint's own
+      // network; never blame this routing candidate for it.
+      permit?.cancel();
+      return { kind: 'error', error: err.cause };
     }
     if (err instanceof StopNotFoundError) {
       // A missing stop does not mean the routing server is down; never trip
       // the circuit breaker on it.
-      permit.cancel();
+      permit?.cancel();
       return { kind: 'error', error: err };
     }
-    permit.recordFailure(err);
+    if (isClientHafasError(err)) {
+      // HAFAS answered cleanly with a semantic error (e.g. H890 no connection,
+      // H895 stops too close, H9380 same station) — the server is healthy.
+      permit?.recordSuccess();
+      return { kind: 'error', error: err };
+    }
+    permit?.recordFailure(err);
     return { kind: 'error', error: err };
   }
 }
 
+function endpointHafasNetwork(endpoint: ResolvedEndpoint): NetworkId | undefined {
+  return endpoint.kind === 'hafas' ? endpoint.ref.network : ownerOf(endpoint.coordinates);
+}
+
 function crossNetworkCandidates(from: ResolvedEndpoint, to: ResolvedEndpoint): NetworkId[] {
   const endpointHafas: NetworkId[] = [];
-  if (from.kind === 'hafas') endpointHafas.push(from.ref.network);
-  if (to.kind === 'hafas' && !endpointHafas.includes(to.ref.network)) {
-    endpointHafas.push(to.ref.network);
+  const fromNetwork = endpointHafasNetwork(from);
+  const toNetwork = endpointHafasNetwork(to);
+  if (fromNetwork) endpointHafas.push(fromNetwork);
+  if (toNetwork && !endpointHafas.includes(toNetwork)) {
+    endpointHafas.push(toNetwork);
   }
 
   // Prioritize Germany-wide networks (`fallbackRank`) ahead of local-only
-  // networks (`vbb`, `invg`, `rsag`, ...), keeping endpoint networks first
-  // within the Germany-wide tier so natively known stops need fewer lookups.
+  // networks (`vbb`, `invg`, `rsag`, `sbahn-muenchen`, ...), keeping endpoint
+  // networks first within the Germany-wide tier so natively known stops need
+  // fewer lookups.
   const endpointFallback = endpointHafas.filter((id) => networkById(id).fallbackRank !== undefined);
   const endpointLocal = endpointHafas.filter((id) => networkById(id).fallbackRank === undefined);
   const otherFallback = FALLBACK_NETWORKS.filter((id) => !endpointFallback.includes(id));
@@ -339,17 +366,17 @@ export async function findJourneys(
     return { journeys: [] };
   }
 
-  // Same-network HAFAS trip: prefer the owning network directly without
-  // racing a rail-only fallback against it so local buses/trams are preserved.
-  // If it is circuit-broken, fails, or returns empty, fall back to available
-  // Germany-wide networks with hedging.
-  const sameNetwork =
-    resolvedFrom.kind === 'hafas' &&
-    resolvedTo.kind === 'hafas' &&
-    resolvedFrom.ref.network === resolvedTo.ref.network;
+  // Same-network trip (including two EFA stops that share a HAFAS area owner,
+  // e.g. Munich MVV stops covered by `sbahn-muenchen`): prefer that owning
+  // network directly without racing a rail-only fallback against it so local
+  // transit is preserved. If it is circuit-broken, fails, or returns empty,
+  // fall back to available Germany-wide networks with hedging.
+  const fromOwner = endpointHafasNetwork(resolvedFrom);
+  const toOwner = endpointHafasNetwork(resolvedTo);
+  const sharedOwner = fromOwner && fromOwner === toOwner ? fromOwner : undefined;
 
-  if (sameNetwork) {
-    const own = resolvedFrom.ref.network;
+  if (sharedOwner) {
+    const own = sharedOwner;
     let ownError: unknown;
     let ownEmpty = false;
     if (isNetworkAvailable(own)) {

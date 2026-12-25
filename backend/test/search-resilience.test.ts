@@ -105,48 +105,66 @@ describe('GET /api/stations resilience', () => {
     );
   });
 
-  it('skips timed-out HAFAS and EFA networks immediately on subsequent searches during cooldown', async () => {
+  it('does not trip the circuit on a slower healthy network cut off by the grace window, but skips hard-timed-out networks', async () => {
     let clock = 20_000;
-    let rmvCalls = 0;
-    let vvsCalls = 0;
+    let slowHealthyCalls = 0;
+    let deadRmvCalls = 0;
+    let deadVvsCalls = 0;
 
     setUpstream({
       now: () => clock,
       clientFor: stubHafas({
         rmv: {
           locations: () => {
-            rmvCalls += 1;
-            return new Promise(() => {});
+            deadRmvCalls += 1;
+            return Promise.reject(new UpstreamTimeoutError(1_800));
           },
         },
         vbb: {
-          locations: async () => [
-            {
-              type: 'stop',
-              id: '900100003',
-              name: 'S+U Alexanderplatz',
-              location: { type: 'location', latitude: 52.5215, longitude: 13.4113 },
-            },
-          ],
+          locations: () => {
+            slowHealthyCalls += 1;
+            const delay = slowHealthyCalls === 1 ? 450 : 0;
+            return new Promise((resolve) =>
+              setTimeout(
+                () =>
+                  resolve([
+                    {
+                      type: 'stop',
+                      id: '900100003',
+                      name: 'S+U Alexanderplatz',
+                      location: { type: 'location', latitude: 52.5215, longitude: 13.4113 },
+                    },
+                  ]),
+                delay,
+              ),
+            );
+          },
         },
       }),
       efaFetch: (async (input) => {
         const url = String(input);
         if (url.includes('vvs.de')) {
-          vvsCalls += 1;
-          return new Promise<Response>(() => {});
+          deadVvsCalls += 1;
+          throw new UpstreamTimeoutError(1_800);
         }
         return jsonResponse({ locations: [] });
       }) as typeof fetch,
     });
 
+    // Search 1: RMV and VVS hit hard timeout; VBB is slower (450ms) and cut off by the 300ms grace window.
     const first = createMockRes();
     await stationsHandler(createMockReq({ query: { query: 'Alexanderplatz' } }), first.res);
     assert.equal(first.statusCode, 200);
-    assert.equal(rmvCalls, 1);
-    assert.equal(vvsCalls, 1);
+    // Partial result gets short 30s CDN TTL with no SWR.
+    assert.equal(first.header('Vercel-CDN-Cache-Control'), 'max-age=30');
+    assert.equal(deadRmvCalls, 1);
+    assert.equal(deadVvsCalls, 1);
+    assert.equal(slowHealthyCalls, 1);
 
-    // Next search with a different query bypasses cache and skips both tripped networks with 0 calls.
+    // Wait for slow healthy VBB to settle in background (~450ms total), recording success.
+    await new Promise((r) => setTimeout(r, 200));
+
+    // Search 2: dead RMV & VVS are skipped immediately, while healthy VBB is STILL available and returns results.
     clock += 5_000;
     const secondStart = performance.now();
     const second = createMockRes();
@@ -154,12 +172,73 @@ describe('GET /api/stations resilience', () => {
     const secondElapsed = performance.now() - secondStart;
 
     assert.equal(second.statusCode, 200);
-    assert.equal(rmvCalls, 1);
-    assert.equal(vvsCalls, 1);
+    assert.equal(deadRmvCalls, 1);
+    assert.equal(deadVvsCalls, 1);
+    assert.equal(slowHealthyCalls, 2);
+    assert.ok(
+      Array.isArray(second.body) &&
+        second.body.some((s: { evaNo: string }) => s.evaNo === 'vbb:900100003'),
+    );
     assert.ok(
       secondElapsed < 150,
       `Expected second search with tripped networks skipped to finish immediately, took ${Math.round(secondElapsed)}ms`,
     );
+  });
+
+  it('returns 504 and never caches empty results when zero networks answer', async () => {
+    setUpstream({
+      clientFor: () =>
+        ({
+          locations: () => Promise.reject(new UpstreamTimeoutError(1_800)),
+        }) as unknown as HafasClient,
+      efaFetch: (async () => {
+        throw new UpstreamTimeoutError(1_800);
+      }) as typeof fetch,
+    });
+
+    const first = createMockRes();
+    await stationsHandler(createMockReq({ query: { query: 'Alexanderplatz' } }), first.res);
+    assert.equal(first.statusCode, 504);
+    assert.equal(first.header('Vercel-CDN-Cache-Control'), undefined);
+
+    // Second request when all circuits are open also returns 504 (never 200 []).
+    const second = createMockRes();
+    await stationsHandler(createMockReq({ query: { query: 'Alexanderplatz' } }), second.res);
+    assert.equal(second.statusCode, 504);
+    assert.equal(second.header('Vercel-CDN-Cache-Control'), undefined);
+  });
+
+  it('treats HAFAS NOT_FOUND (NO_MATCH) in stop search as an empty answer without tripping circuits', async () => {
+    const noMatch = Object.assign(new Error('No results found'), {
+      isHafasError: true,
+      code: 'NOT_FOUND',
+    });
+    let rmvCalls = 0;
+
+    setUpstream({
+      clientFor: stubHafas({
+        rmv: {
+          locations: async () => {
+            rmvCalls += 1;
+            throw noMatch;
+          },
+        },
+      }),
+      efaFetch: (async () => jsonResponse({ locations: [] })) as typeof fetch,
+    });
+
+    for (const q of ['zzzz-unknown-1', 'zzzz-unknown-2', 'zzzz-unknown-3']) {
+      const res = createMockRes();
+      await stationsHandler(createMockReq({ query: { query: q } }), res.res);
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual(res.body, []);
+      assert.equal(
+        res.header('Vercel-CDN-Cache-Control'),
+        'max-age=300, stale-while-revalidate=3600',
+      );
+    }
+
+    assert.equal(rmvCalls, 3);
   });
 
   it('trips on 2 consecutive general errors and resets the streak after a success', async () => {
@@ -372,7 +451,7 @@ describe('GET /api/stations resilience', () => {
   it('lets fallback HAFAS networks stand in when the area owner is cut off or circuit-broken', async () => {
     let clock = 200_000;
     let rmvCalls = 0;
-    let rmvMode: 'hang' | 'healthy' = 'hang';
+    let rmvMode: 'timeout' | 'healthy' = 'timeout';
 
     const frankfurtCoords = { type: 'location' as const, latitude: 50.1071, longitude: 8.6638 };
 
@@ -382,7 +461,7 @@ describe('GET /api/stations resilience', () => {
         rmv: {
           locations: () => {
             rmvCalls += 1;
-            if (rmvMode === 'hang') return new Promise(() => {});
+            if (rmvMode === 'timeout') return Promise.reject(new UpstreamTimeoutError(1_800));
             return Promise.resolve([
               {
                 type: 'stop',
