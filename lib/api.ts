@@ -9,6 +9,7 @@ import {
 import type {
   ArrivalRow,
   DepartureRow,
+  Journey,
   JourneyPage,
   NearbyStop,
   StationSearchResult,
@@ -132,6 +133,11 @@ export function getJourneys(
     signal,
     JOURNEYS_TIMEOUT_MS,
   );
+}
+
+// One connection again, with its current delays and platforms.
+export function getJourney(id: string, signal?: AbortSignal): Promise<Journey> {
+  return request<Journey>(`/api/journey?id=${encodeURIComponent(id)}`, signal);
 }
 
 export { ApiError, journeysPath };

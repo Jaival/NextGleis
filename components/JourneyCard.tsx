@@ -24,11 +24,14 @@ function JourneyCardBase({
   journey,
   now,
   onOpen,
+  title,
 }: {
   journey: Journey;
   // The screen's clock; see useNow.
   now: string;
   onOpen: (journey: Journey) => void;
+  // Where it goes, for a list that mixes connections between different stops.
+  title?: string;
 }) {
   const theme = useTheme();
   const { colors } = theme;
@@ -46,6 +49,7 @@ function JourneyCardBase({
   const hasNotices = riding.some((leg) => leg.notices?.length);
 
   const a11yLabel = [
+    title,
     t('journey.summary', formatTime(journey.departure), formatTime(journey.arrival)),
     journey.cancelled
       ? null
@@ -83,6 +87,11 @@ function JourneyCardBase({
       />
 
       <View style={styles.body}>
+        {title ? (
+          <Text style={styles.title} numberOfLines={2}>
+            {title}
+          </Text>
+        ) : null}
         <Text style={[styles.time, journey.cancelled && styles.timeCancelled]}>
           {formatTime(journey.departure)} – {formatTime(journey.arrival)}
         </Text>
@@ -129,6 +138,7 @@ function createStyles({ colors, type, radii }: Theme) {
       overflow: 'hidden',
     },
     body: { flex: 1, minWidth: 0, padding: spacing.md, gap: spacing.sm, justifyContent: 'center' },
+    title: { ...type.subheadMedium, color: colors.foreground },
     time: { ...type.time, color: colors.foreground },
     timeCancelled: { textDecorationLine: 'line-through', color: colors.mutedForeground },
     subline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

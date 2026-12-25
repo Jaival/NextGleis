@@ -20,8 +20,10 @@ import { useNavigationTheme } from '@/lib/navigationTheme';
 import { setupNetworkStatusForQueries } from '@/lib/network';
 import { queryClient } from '@/lib/queryClient';
 import { useRecentStopsStore } from '@/lib/recentStopsStore';
+import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { SKIN_FONTS } from '@/lib/theme';
+import { berlinNow } from '@/lib/time';
 import { useTheme } from '@/lib/useTheme';
 
 setupNetworkStatusForQueries();
@@ -62,6 +64,7 @@ function RootLayout() {
   const favoritesHydrated = useFavoritesStore((s) => s.hydrated);
   const routesHydrated = useFavoriteRoutesStore((s) => s.hydrated);
   const recentStopsHydrated = useRecentStopsStore((s) => s.hydrated);
+  const savedTripsHydrated = useSavedTripsStore((s) => s.hydrated);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   // The Anzeiger and Netzplan font files. Loaded whatever the skin, so
   // switching in Settings is instant; a failed load leaves a skin on the system
@@ -71,6 +74,7 @@ function RootLayout() {
     favoritesHydrated &&
     routesHydrated &&
     recentStopsHydrated &&
+    savedTripsHydrated &&
     settingsHydrated &&
     (fontsLoaded || !!fontError);
 
@@ -78,6 +82,7 @@ function RootLayout() {
     useFavoritesStore.getState().hydrate();
     useFavoriteRoutesStore.getState().hydrate();
     useRecentStopsStore.getState().hydrate();
+    useSavedTripsStore.getState().hydrate(berlinNow());
     useSettingsStore.getState().hydrate();
   }, []);
 

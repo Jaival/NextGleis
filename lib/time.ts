@@ -100,6 +100,12 @@ export function formatDay(date: Date, language: Language, t: Translate): string 
   return SHORT_DATE_FORMATTERS[localeOf(language)].format(date);
 }
 
+// The same for a wall-clock timestamp from the backend. Noon of its calendar
+// day is that day in Berlin whatever the season, which is all formatDay reads.
+export function formatWallDay(wall: string, language: Language, t: Translate): string {
+  return formatDay(new Date(`${wall.slice(0, 10)}T12:00:00Z`), language, t);
+}
+
 // "Now" as the same Berlin wall-clock string the backend sends, so the two
 // compare as plain strings.
 export function berlinNow(): string {

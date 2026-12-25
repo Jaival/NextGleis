@@ -111,6 +111,8 @@ export type JourneyLeg = {
 };
 
 export type Journey = {
+  // "<network>:<HAFAS refresh token>" for GET /api/journey. Networks without
+  // tokens get an id that only tells the connections of one page apart.
   id: string;
   departure: string; // scheduled, Europe/Berlin wall-clock
   arrival: string;

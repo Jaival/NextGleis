@@ -129,6 +129,8 @@ export type JourneyLeg = {
 };
 
 export type Journey = {
+  // "<network>:<HAFAS refresh token>" for GET /api/journey. Networks without
+  // tokens get an id that only tells the connections of one page apart.
   id: string;
   departure: string; // scheduled, ISO
   arrival: string;
@@ -161,6 +163,14 @@ export type FavoriteRoute = {
   toLat?: number;
   toLon?: number;
   order: number;
+};
+
+// One exact connection the rider wants to take: its date, times, platforms and
+// changes, as last heard from the network.
+export type SavedTrip = {
+  id: string; // see savedTripId in lib/savedTrips.ts
+  journey: Journey;
+  updatedAt: string; // when `journey` was last heard, Berlin wall-clock
 };
 
 export type ThemeMode = 'system' | 'light' | 'dark';

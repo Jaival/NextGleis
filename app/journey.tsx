@@ -3,6 +3,7 @@ import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from '
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -18,15 +19,19 @@ import { PlatformTile } from '@/components/PlatformTile';
 import { PressableScale } from '@/components/PressableScale';
 import { serviceDescription } from '@/components/ServicePill';
 import { departureStatus } from '@/lib/delay';
+import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
 import { currentRideIndex, journeySteps, type Transfer } from '@/lib/journeySteps';
+import { savedTripId } from '@/lib/savedTrips';
+import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
-import { addMinutes, formatDay, formatDuration, formatTime } from '@/lib/time';
+import { addMinutes, berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
 import { useJourneys, type JourneySearch } from '@/lib/useJourneys';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
+import { useSavedTripUpdates } from '@/lib/useSavedTrip';
 import { useTheme } from '@/lib/useTheme';
-import type { Journey, JourneyLeg } from '@/types';
+import type { Journey, JourneyLeg, SavedTrip } from '@/types';
 
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createStyles>;
@@ -35,9 +40,11 @@ type Styles = ReturnType<typeof createStyles>;
 // which platform to get off, and what the change to the next one looks like.
 //
 // Opened from the Routes list with the search it came from and the
-// connection's id; see JourneyDetail for why.
+// connection's id (see SearchedJourney for why), or from Trips with the id of
+// the saved trip.
 export default function JourneyScreen() {
-  const { id, fromId, toId, when, arrival, regional } = useLocalSearchParams<{
+  const { saved, id, fromId, toId, when, arrival, regional } = useLocalSearchParams<{
+    saved?: string;
     id?: string;
     fromId?: string;
     toId?: string;
@@ -53,19 +60,49 @@ export default function JourneyScreen() {
     return { fromId, toId, when: at, arrival: arrival === '1', regionalOnly: regional === '1' };
   }, [fromId, toId, when, arrival, regional]);
 
+  // The trip as it was when this screen opened: removing it from Trips here
+  // must leave it on screen, so the rider can put it back.
+  const [savedTrip] = useState(() =>
+    useSavedTripsStore.getState().trips.find((trip) => trip.id === saved),
+  );
+  if (savedTrip) return <SavedJourney initial={savedTrip} />;
+
   // A link that doesn't name a connection has nothing to show.
   if (!id || !search) return <Redirect href="/routes" />;
-  return <JourneyDetail id={id} search={search} />;
+  return <SearchedJourney id={id} search={search} />;
 }
 
-function JourneyDetail({ id, search }: { id: string; search: JourneySearch }) {
-  const theme = useTheme();
-  const { colors } = theme;
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const insets = useSafeAreaInsets();
+function SavedJourney({ initial }: { initial: SavedTrip }) {
   const t = useT();
   const language = useLanguage();
-  const router = useRouter();
+  const isFocused = useIsFocused();
+  const now = useNow(isFocused);
+  const stored = useSavedTripsStore((s) => s.trips.find((trip) => trip.id === initial.id));
+  const [trip, setTrip] = useState(initial);
+  if (stored && stored !== trip) setTrip(stored);
+
+  const query = useSavedTripUpdates(trip, now, isFocused);
+  const offline = query.fetchStatus === 'paused';
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch, offline);
+
+  return (
+    <JourneyView
+      journey={trip.journey}
+      tripId={trip.id}
+      loading={false}
+      now={now}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      note={
+        query.isError || offline
+          ? t('trips.stale', formatWallDay(trip.updatedAt, language, t), formatTime(trip.updatedAt))
+          : undefined
+      }
+    />
+  );
+}
+
+function SearchedJourney({ id, search }: { id: string; search: JourneySearch }) {
   const isFocused = useIsFocused();
   // One clock for the screen: the countdown and the "now" step move together,
   // and it stops while another screen covers this one.
@@ -89,6 +126,54 @@ function JourneyDetail({ id, search }: { id: string; search: JourneySearch }) {
     setJourney(found);
   }
 
+  return (
+    <JourneyView
+      journey={journey}
+      tripId={journey && savedTripId(journey)}
+      loading={query.isLoading}
+      now={now}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    />
+  );
+}
+
+function JourneyView({
+  journey,
+  tripId,
+  loading,
+  now,
+  refreshing,
+  onRefresh,
+  note,
+}: {
+  journey: Journey | undefined;
+  // What the connection is called in Trips, saved or not.
+  tripId: string | undefined;
+  loading: boolean;
+  now: string;
+  refreshing: boolean;
+  onRefresh: () => void;
+  // Says that the times on screen are not live.
+  note?: string;
+}) {
+  const theme = useTheme();
+  const { colors } = theme;
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const insets = useSafeAreaInsets();
+  const t = useT();
+  const language = useLanguage();
+  const router = useRouter();
+  const isSaved = useSavedTripsStore((s) => s.trips.some((trip) => trip.id === tripId));
+
+  const toggleSaved = () => {
+    if (!journey || !tripId) return;
+    tap.light();
+    const { saveTrip, removeTrip } = useSavedTripsStore.getState();
+    if (isSaved) void removeTrip(tripId);
+    else void saveTrip(tripId, journey, berlinNow());
+  };
+
   const steps = useMemo(() => (journey ? journeySteps(journey.legs) : []), [journey]);
   // An index into `steps`: the ride the rider is on or waiting for, -1 once the
   // last ride has arrived.
@@ -106,10 +191,30 @@ function JourneyDetail({ id, search }: { id: string; search: JourneySearch }) {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: t('journey.title') }} />
+      <Stack.Screen
+        options={{
+          title: t('journey.title'),
+          headerRight: () =>
+            journey ? (
+              <Pressable
+                onPress={toggleSaved}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSaved }}
+                accessibilityLabel={isSaved ? t('journey.unsave') : t('journey.save')}
+                hitSlop={12}
+              >
+                <Ionicons
+                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                  size={22}
+                  color={colors.headerForeground}
+                />
+              </Pressable>
+            ) : null,
+        }}
+      />
 
       {!journey ? (
-        query.isLoading ? (
+        loading ? (
           <View style={styles.loading}>
             <ActivityIndicator color={colors.primary} />
           </View>
@@ -134,6 +239,7 @@ function JourneyDetail({ id, search }: { id: string; search: JourneySearch }) {
             />
           }
         >
+          {note ? <Text style={styles.note}>{note}</Text> : null}
           <Summary journey={journey} language={language} styles={styles} colors={colors} t={t} />
 
           {/* One segment per ride; the ones already ridden are filled. */}
@@ -220,9 +326,7 @@ function Summary({
   );
   const first = journey.legs[0];
   const last = journey.legs.at(-1);
-  // Noon of the departure's calendar day: the same day in Berlin whatever the
-  // season, which is all formatDay reads from it.
-  const day = formatDay(new Date(`${journey.departure.slice(0, 10)}T12:00:00Z`), language, t);
+  const day = formatWallDay(journey.departure, language, t);
 
   return (
     <View style={styles.summary}>
@@ -551,6 +655,7 @@ function createStyles({ colors, type, radii }: Theme) {
     loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm },
 
+    note: { ...type.footnote, color: colors.mutedForeground },
     summary: { gap: spacing.xs, paddingBottom: spacing.sm },
     summaryTime: { ...type.title, color: colors.foreground, fontVariant: ['tabular-nums'] },
     summaryEnds: { ...type.subheadMedium, color: colors.foreground },
