@@ -171,10 +171,27 @@ export class UpstreamTimeoutError extends Error {
 // hafas-client has no per-request deadline, and a stalled network would
 // otherwise hold the whole serverless invocation open. The request keeps
 // running in the background; its result is simply ignored.
-export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+export function withTimeout<T>(promise: Promise<T>, ms: number, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) {
+    promise.catch(() => {});
+    return Promise.reject(
+      signal.reason instanceof Error ? signal.reason : new UpstreamTimeoutError(ms),
+    );
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new UpstreamTimeoutError(ms)), ms);
+    if (signal) {
+      onAbort = () =>
+        reject(signal.reason instanceof Error ? signal.reason : new UpstreamTimeoutError(ms));
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
   });
-  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+  // Suppress unhandled rejections if the underlying call rejects after timeout/abort.
+  promise.catch(() => {});
+  return Promise.race([promise, deadline]).finally(() => {
+    clearTimeout(timer);
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+  });
 }

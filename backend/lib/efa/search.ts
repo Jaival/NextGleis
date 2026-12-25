@@ -1,9 +1,12 @@
+import { beginNetworkCall } from '../health.js';
 import type { Candidate } from '../searchCandidate.js';
 import { normalizeStopName } from '../searchText.js';
 import { ownerOfEfa, EFA_NETWORKS, type EfaNetwork } from './networks.js';
 import { efaRequest } from './request.js';
 import { formatEfaStopId } from './stopId.js';
 import type { EfaLocation, EfaStopFinderResponse } from './types.js';
+
+const EFA_SEARCH_TIMEOUT_MS = 1_800;
 
 function toCandidate(network: EfaNetwork, location: EfaLocation, rank: number, tokens: string[]): Candidate | null {
   // type_sf=any also returns streets, addresses and localities; unlike HAFAS
@@ -30,24 +33,43 @@ function toCandidate(network: EfaNetwork, location: EfaLocation, rank: number, t
   };
 }
 
-async function searchNetwork(network: EfaNetwork, query: string, tokens: string[]): Promise<Candidate[] | null> {
-  try {
-    const response = await efaRequest<EfaStopFinderResponse>(network, 'XML_STOPFINDER_REQUEST', {
+export async function searchEfaNetwork(
+  network: EfaNetwork,
+  query: string,
+  tokens: string[],
+  signal?: AbortSignal,
+): Promise<Candidate[]> {
+  const response = await efaRequest<EfaStopFinderResponse>(
+    network,
+    'XML_STOPFINDER_REQUEST',
+    {
       type_sf: 'any',
       name_sf: query,
-    });
-    return (response.locations ?? []).flatMap(
-      (location, rank) => toCandidate(network, location, rank, tokens) ?? [],
-    );
-  } catch (err) {
-    console.warn(`[search] ${network.id} failed:`, err instanceof Error ? err.message : err);
-    return null;
-  }
+    },
+    { timeoutMs: EFA_SEARCH_TIMEOUT_MS, signal },
+  );
+  return (response.locations ?? []).flatMap(
+    (location, rank) => toCandidate(network, location, rank, tokens) ?? [],
+  );
 }
 
 // Stops short of the matching-or-all decision — see searchHafasCandidates's
 // comment; ../search.ts makes that call once, across both sources combined.
 export async function searchEfaCandidates(query: string, tokens: string[]): Promise<Candidate[]> {
-  const perNetwork = await Promise.all(EFA_NETWORKS.map((network) => searchNetwork(network, query, tokens)));
+  const perNetwork = await Promise.all(
+    EFA_NETWORKS.map(async (network) => {
+      const permit = beginNetworkCall(network.id);
+      if (!permit) return null;
+      try {
+        const result = await searchEfaNetwork(network, query, tokens);
+        permit.recordSuccess();
+        return result;
+      } catch (err) {
+        permit.recordFailure(err);
+        console.warn(`[search] ${network.id} failed:`, err instanceof Error ? err.message : err);
+        return null;
+      }
+    }),
+  );
   return perNetwork.flatMap((candidates) => candidates ?? []);
 }
