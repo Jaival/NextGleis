@@ -1,10 +1,11 @@
 import { Redirect, router, useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { EmptyState } from '@/components/EmptyState';
 import { FavoriteRouteCard } from '@/components/FavoriteRouteCard';
 import { FavoriteStationCard } from '@/components/FavoriteStationCard';
+import { HomeSection } from '@/components/HomeSection';
 import { NearbySection } from '@/components/NearbySection';
 import { SavedTripCard } from '@/components/SavedTripCard';
 import { ScreenContainer } from '@/components/ScreenContainer';
@@ -12,6 +13,7 @@ import { SearchField } from '@/components/SearchField';
 import { SettingsButton } from '@/components/SettingsButton';
 import { SignHeader } from '@/components/SignHeader';
 import { StationSearchResults } from '@/components/StationSearchResults';
+import { TakeMeThere } from '@/components/TakeMeThere';
 import { useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { useFavoritesStore } from '@/lib/favoritesStore';
 import { useLanguage, useT } from '@/lib/i18n';
@@ -21,11 +23,12 @@ import { moveItem } from '@/lib/reorder';
 import { nextSavedTrip } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
-import { spacing, type Theme } from '@/lib/theme';
+import { spacing } from '@/lib/theme';
 import { formatTime, formatWallDate, formatWallDay } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import { useStationSearch } from '@/lib/useStationSearch';
 import { useTheme } from '@/lib/useTheme';
+import type { RouteEnds } from '@/types';
 
 // Layout-animation builders live at module scope: rebuilt inline in JSX they
 // allocate on every render. All three self-disable under Reduce Motion via the
@@ -37,7 +40,7 @@ const STAGGER_MS = 35;
 
 // Each live route card is one journey search per minute against the upstream
 // planners (the backend caches for 60 s), so only the first few saved routes
-// look up their next departure.
+// look up their next departure. "Take me home" adds one more.
 const LIVE_ROUTE_CARDS = 3;
 
 // The staggered reveal is the app's launch moment — it plays once, after the
@@ -46,9 +49,8 @@ const LIVE_ROUTE_CARDS = 3;
 let launchRevealed = false;
 
 export default function HomeScreen() {
-  const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const netzplan = theme.skin === 'netzplan';
+  const { skin } = useTheme();
+  const netzplan = skin === 'netzplan';
   const t = useT();
   const language = useLanguage();
   const onboarded = useSettingsStore((s) => s.onboarded);
@@ -103,7 +105,7 @@ export default function HomeScreen() {
     router.push({ pathname: '/board/[evaNo]', params: { evaNo, name } });
   }, []);
 
-  const openRoute = useCallback((route: (typeof sortedRoutes)[number]) => {
+  const openRoute = useCallback((route: RouteEnds) => {
     router.push({
       pathname: '/routes',
       params: {
@@ -191,22 +193,22 @@ export default function HomeScreen() {
           keyboardDismissMode="on-drag"
         >
           {nextTrip ? (
-            <Section
+            <HomeSection
               title={t('home.nextTrip', formatWallDay(nextTrip.journey.departure, language, t))}
-              count={0}
-              styles={styles}
             >
               <SavedTripCard trip={nextTrip} now={now} subscribed={isFocused} asNext />
-            </Section>
+            </HomeSection>
           ) : null}
+
+          <TakeMeThere now={now} onOpen={openRoute} />
 
           {locationEnabled ? (
-            <Section title={t('nearby.title')} count={0} styles={styles}>
+            <HomeSection title={t('nearby.title')}>
               <NearbySection onOpen={(stop) => openBoard(stop.evaNo, stop.name)} />
-            </Section>
+            </HomeSection>
           ) : null}
 
-          <Section title={t('home.stations')} count={sortedStations.length} styles={styles}>
+          <HomeSection title={t('home.stations')} count={sortedStations.length}>
             {sortedStations.length === 0 ? (
               <EmptyState
                 icon="train-outline"
@@ -237,9 +239,9 @@ export default function HomeScreen() {
                 </Animated.View>
               ))
             )}
-          </Section>
+          </HomeSection>
 
-          <Section title={t('home.routes')} count={sortedRoutes.length} styles={styles}>
+          <HomeSection title={t('home.routes')} count={sortedRoutes.length}>
             {sortedRoutes.length === 0 ? (
               <EmptyState
                 icon="git-network-outline"
@@ -256,7 +258,7 @@ export default function HomeScreen() {
                   style={netzplan && styles.routeSlot}
                 >
                   <FavoriteRouteCard
-                    favorite={route}
+                    route={route}
                     live={index < LIVE_ROUTE_CARDS}
                     now={now}
                     onPress={() => openRoute(route)}
@@ -271,75 +273,14 @@ export default function HomeScreen() {
                 </Animated.View>
               ))
             )}
-          </Section>
+          </HomeSection>
         </ScrollView>
       )}
     </ScreenContainer>
   );
 }
 
-function Section({
-  title,
-  count,
-  styles,
-  children,
-}: {
-  title: string;
-  count: number;
-  styles: ReturnType<typeof createStyles>;
-  children: ReactNode;
-}) {
-  return (
-    // Not collapsable: a flattened section makes the cards' position relative to the
-    // whole page, so anything that changes height above them starts their layout
-    // animation. One interrupted at launch left the cards over the section above.
-    <View collapsable={false} style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <Text accessibilityRole="header" style={styles.sectionTitle}>
-          {title}
-        </Text>
-        {count > 0 ? (
-          <View style={styles.countPill}>
-            <Text style={styles.countText}>{count}</Text>
-          </View>
-        ) : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function createStyles({ skin, colors, type, radii }: Theme) {
-  const anzeiger = skin === 'anzeiger';
-  return StyleSheet.create({
-    scroll: { paddingTop: spacing.sm, paddingBottom: spacing.xxl, flexGrow: 1 },
-    // Edge to edge in Anzeiger, like the lines of a display.
-    section: { paddingHorizontal: anzeiger ? 0 : spacing.lg, marginBottom: spacing.xl },
-    sectionHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.sm,
-      ...(anzeiger
-        ? {
-            paddingHorizontal: spacing.lg,
-            paddingBottom: spacing.xs,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: colors.border,
-          }
-        : { marginBottom: spacing.sm }),
-    },
-    sectionTitle: anzeiger
-      ? { ...type.overline, color: colors.primary, textTransform: 'uppercase' }
-      : { ...type.subheadBold, color: colors.foreground },
-    countPill: {
-      minWidth: 20,
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: radii.pill,
-      backgroundColor: colors.muted,
-      alignItems: 'center',
-    },
-    countText: { ...type.microBold, color: colors.mutedForeground },
-    routeSlot: { marginBottom: spacing.md },
-  });
-}
+const styles = StyleSheet.create({
+  scroll: { paddingTop: spacing.sm, paddingBottom: spacing.xxl, flexGrow: 1 },
+  routeSlot: { marginBottom: spacing.md },
+});

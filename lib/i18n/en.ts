@@ -54,6 +54,22 @@ export const en = {
   'home.noRoutes': 'No routes yet',
   'home.noRoutesMessage': 'Find a route in the Plan tab and tap the star to save it here.',
 
+  // Home and Work
+  'places.title': 'My places',
+  'places.text':
+    'With a home stop, Now shows your next connection home from the stop nearest to you. When you are at home, it shows the way to work. This needs your location.',
+  'places.home': 'Home',
+  'places.work': 'Work',
+  'places.homeChoose': 'Choose your home stop',
+  'places.workChoose': 'Choose your stop for work',
+  'places.notSet': 'Not set',
+  'places.remove': 'Remove',
+  'places.removeLabel': (place: string) => `Remove the stop for ${place}`,
+  'places.homeGo': 'Take me home',
+  'places.workGo': 'Take me to work',
+  'places.homeArrive': (time: string) => `Take me home, arrive ${time}`,
+  'places.workArrive': (time: string) => `Take me to work, arrive ${time}`,
+
   // Nearby
   'nearby.title': 'Nearby',
   'nearby.askTitle': 'See the stops around you',
@@ -319,7 +335,7 @@ export const en = {
     'Shows stops near you in the Now tab and lets Plan start from where you are. When off, the app never reads your position.',
   'settings.locationBlocked': 'Location access is blocked in your system settings.',
   'settings.privacyText':
-    'No account is required. Favorite stations, favorite routes, saved trips, and preferences are stored only on this device. To update a saved trip, the app asks the NextGleis server for that connection. If you use "Nearby" or "Current location" in Plan, your location is sent to the NextGleis server once to find stops and is not stored.',
+    'No account is required. Favorite stations, favorite routes, saved trips, your home and work stops, and preferences are stored only on this device. To update a saved trip, the app asks the NextGleis server for that connection. If you use "Nearby", "Take me home" or "Current location" in Plan, your location is sent to the NextGleis server once to find stops and is not stored.',
   'settings.diagnostics': 'Send error reports',
   'settings.diagnosticsText':
     'Sends error reports and start-up times to help fix problems. No stops, searches, routes or location.',

@@ -41,6 +41,7 @@ export function useNearbyStops() {
     permission,
     requestPermission: request,
     stops: granted ? stops.data : undefined,
+    position: granted ? position.data : undefined,
     isLoading: granted && (position.isPending || (stops.isPending && stops.fetchStatus !== 'idle')),
     isError: position.isError || stops.isError,
     isOffline: stops.fetchStatus === 'paused',

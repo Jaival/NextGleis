@@ -136,6 +136,7 @@ function RootLayout() {
                 <Stack.Screen name="trip/[id]" options={{ headerShown: true }} />
                 <Stack.Screen name="journey" options={{ headerShown: true }} />
                 <Stack.Screen name="settings" options={{ headerShown: true }} />
+                <Stack.Screen name="place" options={{ headerShown: true }} />
               </Stack>
             </ObserveErrorBoundary>
           </ThemeProvider>

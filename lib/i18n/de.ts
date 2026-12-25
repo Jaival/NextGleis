@@ -59,6 +59,22 @@ export const de: Messages = {
   'home.noRoutesMessage':
     'Such eine Verbindung im Tab „Planen“ und tippe auf den Stern, um sie hier zu speichern.',
 
+  // Home and Work
+  'places.title': 'Meine Orte',
+  'places.text':
+    'Mit einer Haltestelle für Zuhause zeigt „Jetzt“ deine nächste Verbindung nach Hause, ab der Haltestelle in deiner Nähe. Bist du zu Hause, zeigt es den Weg zur Arbeit. Dafür braucht die App deinen Standort.',
+  'places.home': 'Zuhause',
+  'places.work': 'Arbeit',
+  'places.homeChoose': 'Haltestelle für Zuhause wählen',
+  'places.workChoose': 'Haltestelle für die Arbeit wählen',
+  'places.notSet': 'Nicht gesetzt',
+  'places.remove': 'Entfernen',
+  'places.removeLabel': (place) => `Haltestelle für ${place} entfernen`,
+  'places.homeGo': 'Nach Hause',
+  'places.workGo': 'Zur Arbeit',
+  'places.homeArrive': (time) => `Nach Hause, Ankunft ${time}`,
+  'places.workArrive': (time) => `Zur Arbeit, Ankunft ${time}`,
+
   // Nearby
   'nearby.title': 'In der Nähe',
   'nearby.askTitle': 'Haltestellen in deiner Nähe',
@@ -326,7 +342,7 @@ export const de: Messages = {
   'settings.locationBlocked': 'Standortzugriff ist in den Systemeinstellungen gesperrt.',
   'settings.privacy': 'Datenschutz',
   'settings.privacyText':
-    'Du brauchst kein Konto. Favorisierte Haltestellen, Routen, gespeicherte Reisen und Einstellungen werden nur auf diesem Gerät gespeichert. Um eine gespeicherte Reise zu aktualisieren, fragt die App den NextGleis-Server nach dieser Verbindung. Wenn du „In der Nähe“ oder „Aktueller Standort“ in „Planen“ nutzt, wird dein Standort einmalig an den NextGleis-Server gesendet, um Haltestellen zu finden, und nicht gespeichert.',
+    'Du brauchst kein Konto. Favorisierte Haltestellen, Routen, gespeicherte Reisen, deine Haltestellen für Zuhause und Arbeit und Einstellungen werden nur auf diesem Gerät gespeichert. Um eine gespeicherte Reise zu aktualisieren, fragt die App den NextGleis-Server nach dieser Verbindung. Wenn du „In der Nähe“, „Nach Hause“ oder „Aktueller Standort“ in „Planen“ nutzt, wird dein Standort einmalig an den NextGleis-Server gesendet, um Haltestellen zu finden, und nicht gespeichert.',
   'settings.diagnostics': 'Fehlerberichte senden',
   'settings.diagnosticsText':
     'Sendet Fehlerberichte und Startzeiten, damit Probleme behoben werden können. Keine Haltestellen, Suchen, Routen oder Standorte.',

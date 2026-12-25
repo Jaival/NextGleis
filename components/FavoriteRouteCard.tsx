@@ -9,23 +9,26 @@ import { nextJourney } from '@/lib/journeySteps';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { useJourneys } from '@/lib/useJourneys';
 import { useTheme } from '@/lib/useTheme';
-import type { FavoriteRoute, Journey, JourneyLeg } from '@/types';
+import type { Journey, JourneyLeg, RouteEnds } from '@/types';
 
 // The next train of a saved route, as both designs draw it. `countdown` is null
 // an hour or more ahead.
 export type NextTrain = { ride: JourneyLeg; countdown: string | null };
 
-type Props = {
-  favorite: FavoriteRoute;
+type CardProps = {
+  route: RouteEnds;
   onPress: () => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
+  // The screen's clock; see useNow.
+  now: string;
+};
+
+type Props = CardProps & {
   // Search for the next connection and show it on the card. Each live card is
   // one journey search per minute, so the screen turns it on for a few only.
   live: boolean;
-  // The screen's clock; see useNow.
-  now: string;
 };
 
 export function FavoriteRouteCard({ live, ...props }: Props) {
@@ -39,8 +42,14 @@ const LIVE_ROUTE_STALE_TIME_MS = 45_000;
 // Hooks cannot be conditional, so the search lives in its own component that is
 // rendered only for a live card. It runs the same search as the Routes screen
 // (same query key): tapping the card finds that list already loaded.
-function LiveRouteCard(props: Omit<Props, 'live'>) {
-  const { fromEva, toEva, fromLat, fromLon, toLat, toLon } = props.favorite;
+function LiveRouteCard(props: CardProps) {
+  return <RouteCardView {...props} next={useNextJourney(props.route, props.now)} />;
+}
+
+// While loading, offline, on error or with nothing to catch there is no next
+// connection, and the card looks like a card that is not live.
+export function useNextJourney(route: RouteEnds, now: string): Journey | undefined {
+  const { fromEva, toEva, fromLat, fromLon, toLat, toLon } = route;
   const regionalOnly = useSettingsStore((s) => s.deutschlandticket);
   const minChange = useSettingsStore((s) => s.minChange);
   const isFocused = useIsFocused();
@@ -64,23 +73,21 @@ function LiveRouteCard(props: Omit<Props, 'live'>) {
     isFocused,
     { staleTime: LIVE_ROUTE_STALE_TIME_MS },
   );
-  // While loading, offline, on error or with nothing to catch there is no next
-  // connection, and the card looks like a card that is not live.
-  return <RouteCardView {...props} next={nextJourney(journeys, props.now)} />;
+  return nextJourney(journeys, now);
 }
 
-function RouteCardView({
-  favorite,
+export function RouteCardView({
+  route,
   onPress,
   onMoveUp,
   onMoveDown,
   onRemove,
   now,
   next,
-}: Omit<Props, 'live'> & { next: Journey | undefined }) {
+}: CardProps & { next: Journey | undefined }) {
   const { skin } = useTheme();
   const t = useT();
-  const label = t('favorites.routeLabel', favorite.fromName, favorite.toName);
+  const label = t('favorites.routeLabel', route.fromName, route.toName);
 
   // `nextJourney` guarantees a ride. The platform, line and time are the train's,
   // what the rider has to catch; the countdown is to the connection's own start,
@@ -114,7 +121,7 @@ function RouteCardView({
       onMoveDown={onMoveDown}
       onRemove={onRemove}
     >
-      <Layout from={favorite.fromName} to={favorite.toName} train={train} />
+      <Layout from={route.fromName} to={route.toName} train={train} />
     </FavoriteCard>
   );
 }

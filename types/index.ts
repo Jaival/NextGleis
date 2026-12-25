@@ -152,8 +152,7 @@ export type JourneyPage = {
   laterRef?: string;
 };
 
-export type FavoriteRoute = {
-  id: string; // `${fromEva}-${toEva}`
+export type RouteEnds = {
   fromEva: string;
   fromName: string;
   toEva: string;
@@ -162,6 +161,10 @@ export type FavoriteRoute = {
   fromLon?: number;
   toLat?: number;
   toLon?: number;
+};
+
+export type FavoriteRoute = RouteEnds & {
+  id: string; // `${fromEva}-${toEva}`
   order: number;
 };
 
@@ -185,6 +188,8 @@ export type LanguageSetting = 'system' | Language;
 // The least time to change trains, in minutes; 0 is no minimum.
 export type MinChange = 0 | 5 | 10 | 15;
 
+export type PlaceKind = 'home' | 'work';
+
 export type AppSettings = {
   themeMode: ThemeMode;
   // The look: type rules and corner shape, see lib/theme.ts. The colours and the
@@ -203,6 +208,9 @@ export type AppSettings = {
   deutschlandticket: boolean;
   // Every route search asks for at least this much time at each change.
   minChange: MinChange;
+  // The rider's own stops, for "Take me home" on Now.
+  home: RecentStop | null;
+  work: RecentStop | null;
   // Off hides Nearby on Home and "current location" in Routes, and stops the
   // app from reading the position at all.
   locationEnabled: boolean;
