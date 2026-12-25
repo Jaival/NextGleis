@@ -194,6 +194,7 @@ export const de: Messages = {
 
   'journey.save': 'Diese Verbindung speichern',
   'journey.unsave': 'Diese Verbindung aus Reisen entfernen',
+  'journey.share': 'Diese Verbindung teilen',
 
   // Saved trips
   'trips.title': 'Reisen',

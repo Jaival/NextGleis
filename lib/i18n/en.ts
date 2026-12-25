@@ -187,6 +187,7 @@ export const en = {
 
   'journey.save': 'Save this connection',
   'journey.unsave': 'Remove this connection from Trips',
+  'journey.share': 'Share this connection',
 
   // Saved trips
   'trips.title': 'Trips',

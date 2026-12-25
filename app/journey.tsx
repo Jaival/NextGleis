@@ -4,8 +4,10 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -21,6 +23,7 @@ import { CHANGE_TIMES } from '@/lib/changeTimes';
 import { currentRideIndex, journeySteps } from '@/lib/journeySteps';
 import { savedTripId } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
+import { shareText } from '@/lib/shareText';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
 import { useJourneys, type JourneySearch } from '@/lib/useJourneys';
@@ -29,6 +32,9 @@ import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useSavedTripUpdates } from '@/lib/useSavedTrip';
 import { useTheme } from '@/lib/useTheme';
 import type { Journey, JourneyLeg, SavedTrip } from '@/types';
+
+// Some desktop browsers have no share sheet; the phones always do.
+const CAN_SHARE = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && !!navigator.share);
 
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createStyles>;
@@ -179,6 +185,15 @@ function JourneyView({
     else void saveTrip(tripId, journey, berlinNow());
   };
 
+  const share = async () => {
+    if (!journey) return;
+    try {
+      await Share.share({ message: shareText(journey, language, t) });
+    } catch {
+      // A browser rejects when the user closes its share sheet. Nothing to do.
+    }
+  };
+
   const steps = useMemo(() => (journey ? journeySteps(journey.legs) : []), [journey]);
   // An index into `steps`: the ride the rider is on or waiting for, -1 once the
   // last ride has arrived.
@@ -203,19 +218,35 @@ function JourneyView({
           title: t('journey.title'),
           headerRight: () =>
             journey ? (
-              <Pressable
-                onPress={toggleSaved}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSaved }}
-                accessibilityLabel={isSaved ? t('journey.unsave') : t('journey.save')}
-                hitSlop={12}
-              >
-                <Ionicons
-                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                  size={22}
-                  color={colors.headerForeground}
-                />
-              </Pressable>
+              <View style={styles.headerActions}>
+                {CAN_SHARE ? (
+                  <Pressable
+                    onPress={share}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('journey.share')}
+                    hitSlop={12}
+                  >
+                    <Ionicons
+                      name="share-social-outline"
+                      size={22}
+                      color={colors.headerForeground}
+                    />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={toggleSaved}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSaved }}
+                  accessibilityLabel={isSaved ? t('journey.unsave') : t('journey.save')}
+                  hitSlop={12}
+                >
+                  <Ionicons
+                    name={isSaved ? 'bookmark' : 'bookmark-outline'}
+                    size={22}
+                    color={colors.headerForeground}
+                  />
+                </Pressable>
+              </View>
             ) : null,
         }}
       />
@@ -325,6 +356,7 @@ function Summary({
 function createStyles({ colors, type, radii }: Theme) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
+    headerActions: { flexDirection: 'row', gap: spacing.xl },
     loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     content: { paddingTop: spacing.sm, gap: spacing.sm },
     // Netzplan's map keeps the margin; Anzeiger's table runs edge to edge.
