@@ -1,3 +1,5 @@
+import { now } from './clock.js';
+
 type CacheEntry = { expiresAt: number; value: Promise<unknown> };
 
 // Enough for every busy stop and query on one warm instance; old entries go
@@ -12,22 +14,26 @@ export const MAX_ENTRIES = 5_000;
 // for Vercel KV (or Upstash Redis) — same call sites, different `store`.
 const store = new Map<string, CacheEntry>();
 
+export function clearCache(): void {
+  store.clear();
+}
+
 // Concurrent callers for the same key share one pending promise, so a board
 // that expires under load costs one upstream call, not one per request. A
 // failure is removed again so the next request retries.
 export function cached<T>(key: string, ttlMs: number, compute: () => Promise<T>): Promise<T> {
-  const now = Date.now();
+  const currentTime = now();
   const hit = store.get(key);
-  if (hit && hit.expiresAt > now) return hit.value as Promise<T>;
+  if (hit && hit.expiresAt > currentTime) return hit.value as Promise<T>;
   if (hit) store.delete(key);
 
   // `.then` turns a synchronous throw inside compute into a rejection.
   const value = Promise.resolve().then(compute);
-  store.set(key, { expiresAt: now + ttlMs, value });
+  store.set(key, { expiresAt: currentTime + ttlMs, value });
   value.catch(() => {
     if (store.get(key)?.value === value) store.delete(key);
   });
-  evict(now);
+  evict(currentTime);
   return value;
 }
 

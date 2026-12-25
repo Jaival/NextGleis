@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { now } from './clock.js';
 import { DbApiError } from './dbClient.js';
 import { EfaRequestError } from './efa/request.js';
 import { UpstreamTimeoutError } from './hafas/networks.js';
@@ -16,16 +17,120 @@ export interface ApiResponse extends ServerResponse {
   json(body: unknown): ApiResponse;
 }
 
+export type ApiHandler = (req: ApiRequest, res: ApiResponse) => Promise<void> | void;
+
+export type ApiHandlerOptions = {
+  paramLimits?: Record<string, number>;
+};
+
+const ALLOWED_METHODS = 'GET, OPTIONS';
+const ALLOWED_HEADERS = 'Content-Type, Accept';
+
+export const DEFAULT_MAX_PARAM_LENGTH = 512;
+
+// Caps bound cache keys and upstream payloads before any handler runs.
+const DEFAULT_PARAM_LIMITS: Record<string, number> = {
+  query: 100,
+  evaNo: 128,
+  from: 128,
+  to: 128,
+  when: 64,
+  lat: 32,
+  lon: 32,
+  id: 512,
+  earlier: 512,
+  later: 512,
+  arrival: 16,
+  regional: 16,
+  paged: 16,
+};
+
+function findOversizedParam(
+  query: ApiRequest['query'] | undefined,
+  limits: Record<string, number>,
+): string | null {
+  if (!query) return null;
+  for (const [key, raw] of Object.entries(query)) {
+    if (raw === undefined) continue;
+    const limit = Object.hasOwn(limits, key) ? limits[key] : DEFAULT_MAX_PARAM_LENGTH;
+    const values = Array.isArray(raw) ? raw : [raw];
+    if (values.some((value) => value.length > limit)) return key;
+  }
+  return null;
+}
+
+// Shared HTTP boundary for every API route: CORS headers, OPTIONS preflight,
+// GET-only method guard, query parameter length caps, Server-Timing, and
+// centralized error mapping.
+export function apiHandler(handler: ApiHandler, options?: ApiHandlerOptions): ApiHandler {
+  const limits = options?.paramLimits
+    ? { ...DEFAULT_PARAM_LIMITS, ...options.paramLimits }
+    : DEFAULT_PARAM_LIMITS;
+
+  return async (req: ApiRequest, res: ApiResponse) => {
+    const startedAt = now();
+    let timingWritten = false;
+    const writeTiming = () => {
+      if (timingWritten || res.headersSent) return;
+      timingWritten = true;
+      const durationMs = Math.max(0, now() - startedAt);
+      res.setHeader('Server-Timing', `total;dur=${durationMs}`);
+    };
+
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', ALLOWED_METHODS);
+    res.setHeader('Access-Control-Allow-Headers', ALLOWED_HEADERS);
+
+    const originalJson = res.json.bind(res);
+    res.json = (body: unknown) => {
+      writeTiming();
+      return originalJson(body);
+    };
+
+    try {
+      const method = (req.method ?? 'GET').toUpperCase();
+      if (method === 'OPTIONS') {
+        writeTiming();
+        res.status(204).end();
+        return;
+      }
+      if (method !== 'GET') {
+        res.setHeader('Allow', ALLOWED_METHODS);
+        res.status(405).json({ error: 'Method not allowed' });
+        return;
+      }
+
+      const oversized = findOversizedParam(req.query, limits);
+      if (oversized) {
+        res.status(400).json({ error: `"${oversized}" is too long` });
+        return;
+      }
+
+      await handler(req, res);
+    } catch (err) {
+      if (!res.headersSent) sendError(res, err);
+    } finally {
+      res.json = originalJson;
+    }
+  };
+}
+
 // Lets Vercel's CDN answer repeats of this exact URL for `seconds`, across
 // every instance and user, before a function runs at all. Only the CDN reads
 // this header; the app and other proxies don't cache. Set it on success only,
-// so an upstream error is never pinned.
-export function cacheOnCdn(res: ApiResponse, seconds: number): void {
-  res.setHeader('Vercel-CDN-Cache-Control', `max-age=${seconds}`);
+// so an upstream error is never pinned. Pass `swrSeconds` only for static-ish
+// endpoints (stop search, nearby) — never live boards, arrivals, trips, or
+// journeys, where stale departures could make a rider miss a train.
+export function cacheOnCdn(res: ApiResponse, seconds: number, swrSeconds?: number): void {
+  const value =
+    swrSeconds !== undefined && swrSeconds > 0
+      ? `max-age=${seconds}, stale-while-revalidate=${swrSeconds}`
+      : `max-age=${seconds}`;
+  res.setHeader('Vercel-CDN-Cache-Control', value);
 }
 
 export function queryParam(req: ApiRequest, name: string): string | undefined {
-  const raw = req.query[name];
+  const raw = req.query?.[name];
   return (Array.isArray(raw) ? raw[0] : raw)?.trim() || undefined;
 }
 

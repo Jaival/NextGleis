@@ -4,7 +4,7 @@ import { efaBoard } from '../../lib/efa/board.js';
 import { hasDbCredentials } from '../../lib/env.js';
 import { hafasBoard } from '../../lib/hafas/board.js';
 import { preferOwner, resolveEva } from '../../lib/hafas/resolve.js';
-import { cacheOnCdn, queryParam, sendError, type ApiRequest, type ApiResponse } from '../../lib/http.js';
+import { apiHandler, cacheOnCdn, queryParam } from '../../lib/http.js';
 import { parseStopId, type ParsedStopId } from '../../lib/stopId.js';
 import { timetablesBoard } from '../../lib/timetables.js';
 import type { DepartureRow } from '../../types/index.js';
@@ -30,9 +30,7 @@ async function loadBoard(stop: ParsedStopId, when: Date | undefined): Promise<De
 
 // GET /api/board/<stop id>[?when=<Berlin wall-clock, YYYY-MM-DDTHH:mm>]
 // `when` starts the two-hour window there instead of now.
-export default async function handler(req: ApiRequest, res: ApiResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-
+export default apiHandler(async (req, res) => {
   const stopId = queryParam(req, 'evaNo');
   const stop = stopId ? parseStopId(stopId) : null;
   if (!stopId || !stop) {
@@ -46,13 +44,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  try {
-    const rows = await cached(`board:${stopId}@${whenParam ?? 'now'}`, 25_000, () =>
-      loadBoard(stop, when),
-    );
-    cacheOnCdn(res, 25);
-    res.status(200).json(rows);
-  } catch (err) {
-    sendError(res, err);
-  }
-}
+  const rows = await cached(`board:${stopId}@${whenParam ?? 'now'}`, 25_000, () =>
+    loadBoard(stop, when),
+  );
+  cacheOnCdn(res, 25);
+  res.status(200).json(rows);
+});
