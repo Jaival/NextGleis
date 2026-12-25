@@ -12,6 +12,10 @@ const KEEP_AFTER_ARRIVAL_MINUTES = 60;
 // close is asked for again every minute.
 const LIVE_BEFORE_DEPARTURE_MINUTES = 180;
 
+// How far ahead a trip counts as the next one: tomorrow's early train shows
+// up the evening before.
+const NEXT_TRIP_MINUTES = 12 * 60;
+
 export type SavedTripsStorage = {
   load: () => Promise<unknown>;
   save: (trips: SavedTrip[]) => Promise<void>;
@@ -47,6 +51,17 @@ export function isTripOver({ journey }: SavedTrip, now: string): boolean {
 
 export function hasLiveData({ journey }: SavedTrip, now: string): boolean {
   return minutesUntil(journey.departure, undefined, now) <= LIVE_BEFORE_DEPARTURE_MINUTES;
+}
+
+// The trip the rider is on or takes next, if it leaves soon enough to matter.
+export function nextSavedTrip(trips: readonly SavedTrip[], now: string): SavedTrip | undefined {
+  return trips
+    .filter(
+      ({ journey }) =>
+        minutesUntil(journey.arrival, journey.arrivalDelayMinutes, now) >= 0 &&
+        minutesUntil(journey.departure, undefined, now) <= NEXT_TRIP_MINUTES,
+    )
+    .sort((a, b) => a.journey.departure.localeCompare(b.journey.departure))[0];
 }
 
 export type SavedTripDay = { date: string; trips: SavedTrip[] };

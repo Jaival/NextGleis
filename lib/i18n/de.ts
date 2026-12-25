@@ -11,10 +11,9 @@ function decimal(value: number): string {
 
 export const de: Messages = {
   // Tabs
-  'tabs.home': 'Start',
-  'tabs.routes': 'Routen',
+  'tabs.now': 'Jetzt',
+  'tabs.plan': 'Planen',
   'tabs.trips': 'Reisen',
-  'tabs.settings': 'Einstellungen',
 
   // Shared
   'common.offline': 'Du bist offline',
@@ -42,6 +41,7 @@ export const de: Messages = {
   'error.retry': 'Erneut versuchen',
 
   // Home
+  'home.nextTrip': (day) => `Nächste Reise, ${day}`,
   'home.stations': 'Haltestellen',
   'home.routes': 'Routen',
   'home.noStations': 'Noch keine Haltestellen',
@@ -49,7 +49,7 @@ export const de: Messages = {
     'Such oben eine Haltestelle und markiere sie mit dem Stern, um ihre Abfahrten direkt zu öffnen.',
   'home.noRoutes': 'Noch keine Routen',
   'home.noRoutesMessage':
-    'Such eine Verbindung im Tab „Routen“ und tippe auf den Stern, um sie hier zu speichern.',
+    'Such eine Verbindung im Tab „Planen“ und tippe auf den Stern, um sie hier zu speichern.',
 
   // Nearby
   'nearby.title': 'In der Nähe',
@@ -173,7 +173,7 @@ export const de: Messages = {
   'trips.title': 'Reisen',
   'trips.emptyTitle': 'Keine gespeicherten Reisen',
   'trips.emptyMessage':
-    'Öffne eine Verbindung in Routen und tippe auf das Lesezeichen. Sie bleibt hier mit Datum, Zeiten und Gleisen.',
+    'Öffne eine Verbindung in „Planen“ und tippe auf das Lesezeichen. Sie bleibt hier mit Datum, Zeiten und Gleisen.',
   'trips.ends': (from, to) => `${from} → ${to}`,
   'trips.stale': (day, time) => `Keine Live-Daten. Letzter Stand: ${day}, ${time}.`,
 
@@ -189,7 +189,7 @@ export const de: Messages = {
   'trip.openBoard': (name) => `Tafel für ${name} öffnen`,
 
   // Routes
-  'routes.title': 'Routen',
+  'routes.title': 'Planen',
   'routes.from': 'Von',
   'routes.to': 'Nach',
   'routes.fromPlaceholder': 'Wo startest du?',
@@ -294,11 +294,11 @@ export const de: Messages = {
   'settings.location': 'Standort',
   'settings.useLocation': 'Meinen Standort verwenden',
   'settings.useLocationText':
-    'Zeigt Haltestellen in deiner Nähe auf der Startseite und lässt Routen dort beginnen, wo du bist. Wenn aus, liest die App deinen Standort nie aus.',
+    'Zeigt Haltestellen in deiner Nähe im Tab „Jetzt“ und lässt dich in „Planen“ dort starten, wo du bist. Wenn aus, liest die App deinen Standort nie aus.',
   'settings.locationBlocked': 'Standortzugriff ist in den Systemeinstellungen gesperrt.',
   'settings.privacy': 'Datenschutz',
   'settings.privacyText':
-    'Du brauchst kein Konto. Favorisierte Haltestellen, Routen, gespeicherte Reisen und Einstellungen werden nur auf diesem Gerät gespeichert. Um eine gespeicherte Reise zu aktualisieren, fragt die App den NextGleis-Server nach dieser Verbindung. Wenn du „In der Nähe“ oder „Aktueller Standort“ in Routen nutzt, wird dein Standort einmalig an den NextGleis-Server gesendet, um Haltestellen zu finden, und nicht gespeichert.',
+    'Du brauchst kein Konto. Favorisierte Haltestellen, Routen, gespeicherte Reisen und Einstellungen werden nur auf diesem Gerät gespeichert. Um eine gespeicherte Reise zu aktualisieren, fragt die App den NextGleis-Server nach dieser Verbindung. Wenn du „In der Nähe“ oder „Aktueller Standort“ in „Planen“ nutzt, wird dein Standort einmalig an den NextGleis-Server gesendet, um Haltestellen zu finden, und nicht gespeichert.',
   'settings.diagnostics': 'Fehlerberichte senden',
   'settings.diagnosticsText':
     'Sendet Fehlerberichte und Startzeiten, damit Probleme behoben werden können. Keine Haltestellen, Suchen, Routen oder Standorte.',

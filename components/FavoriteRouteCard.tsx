@@ -31,7 +31,7 @@ export function FavoriteRouteCard({ live, ...props }: Props) {
 }
 
 // Aligned with the backend's 60 s journeys cache so switching tabs doesn't
-// burst duplicate route requests from every live card on Home.
+// burst duplicate route requests from every live card on Now.
 const LIVE_ROUTE_STALE_TIME_MS = 45_000;
 
 // Hooks cannot be conditional, so the search lives in its own component that is

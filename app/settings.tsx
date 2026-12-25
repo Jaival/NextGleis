@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
+import { Stack } from 'expo-router';
 import { useMemo, type ComponentProps, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { SignHeader } from '@/components/SignHeader';
 import { PRIVACY_POLICY_URL } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useLocationPermission } from '@/lib/location';
@@ -94,6 +95,7 @@ export default function SettingsScreen() {
   const setDiagnosticsEnabled = useSettingsStore((s) => s.setDiagnosticsEnabled);
   const { permission, request: requestPermission } = useLocationPermission();
   const t = useT();
+  const insets = useSafeAreaInsets();
   const version = Constants.expoConfig?.version ?? '1.0.0';
   const locationBlocked = permission?.granted === false && !permission.canAskAgain;
 
@@ -108,10 +110,12 @@ export default function SettingsScreen() {
   };
 
   return (
-    // The header owns the top inset.
     <ScreenContainer edges={[]}>
-      <SignHeader title={t('settings.title')} />
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+      <Stack.Screen options={{ title: t('settings.title') }} />
+      <ScrollView
+        contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + spacing.xxl }]}
+        showsVerticalScrollIndicator={false}
+      >
         <Card
           icon="contrast-outline"
           title={t('settings.appearance')}
@@ -325,7 +329,6 @@ function createStyles({ colors, type, radii }: Theme) {
     container: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.lg,
-      paddingBottom: spacing.xxl,
       gap: spacing.md,
     },
     card: {

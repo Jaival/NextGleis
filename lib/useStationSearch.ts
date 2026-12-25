@@ -6,7 +6,7 @@ const DEBOUNCE_MS = 180;
 const MIN_QUERY_LENGTH = 2;
 const STALE_TIME_MS = 10 * 60_000;
 
-// Debounced stop search, shared by Home's search field and the Routes tab's stop
+// Debounced stop search, shared by the Now tab's search field and the Plan tab's stop
 // picker. Every search fans out to all networks on the backend, so it waits
 // for the typing to settle rather than firing on each keystroke.
 export function useStationSearch(input: string, enabled = true) {

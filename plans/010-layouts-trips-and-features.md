@@ -7,27 +7,30 @@ Each step ships as its own PR and leaves the app usable.
 
 | Step | What | Status |
 |------|------|--------|
-| 1 | Saved trips: `GET /api/journey`, bookmark on a connection, Trips tab | CODE DONE, not merged |
-| 2 | Tabs Now, Plan, Trips; Settings as an icon | TODO |
+| 1 | Saved trips: `GET /api/journey`, bookmark on a connection, Trips tab | DONE, PR #40 |
+| 2 | Tabs Now, Plan, Trips; Settings as an icon | CODE DONE, in review |
 | 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | TODO |
 | 4 | Anzeiger and Netzplan as separate layouts | TODO |
-| 5 | Minimum time to change; Home and Work; share as text | TODO |
+| 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | TODO |
 | 6 | Reminder to leave | TODO |
 
 ## Notes per step
 
 1. The backend must be deployed before an app build that uses it. Until then the app
    shows the stored copy with a "no live data" note. The refresh is proven live
-   for VBB, VBN and NAH.SH. RMV is not tested: it cannot be reached from the development
-   PC. EFA networks give no refresh token, so their trips stay as saved.
-2. Move Settings out of `app/(tabs)`; keep its URL. The saved routes on Home stay.
+   for VBB, VBN, NAH.SH and, on the deployed backend, RMV (it cannot be reached from the
+   development PC). EFA networks give no refresh token, so their trips stay as saved.
+2. Settings moved to `app/settings.tsx` with the same URL, `/settings`. `/` and `/routes`
+   keep their URLs too; only the labels change. Now shows the next saved trip on top.
 3. `bahnsteig` is the default skin in `lib/storage.ts` and `lib/settingsStore.ts`:
    a stored `bahnsteig` must map to the new default. High contrast stays.
    `test/palettes.test.ts` checks the contrast.
 4. Same data and behaviour, different components for the board, the
    connection list, the connection and the trips.
 5. Minimum change time is `transferTime` in hafas-client; check what EFA offers.
-   Sharing uses React Native's `Share`, no new package.
+   Sharing uses React Native's `Share`, no new package. The floating toolbar is
+   `HorizontalFloatingToolbar` from `@expo/ui`, Android only: check the v57 docs, and give
+   iOS and web a plain bar.
 6. Needs `expo-notifications`, a native module, so it needs a new native build.
    It counts from the planned departure of the first train. The app has no push server:
    a delay found later moves the reminder only while the app is open.

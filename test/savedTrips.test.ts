@@ -5,6 +5,7 @@ import {
   createSavedTripsStore,
   hasLiveData,
   isTripOver,
+  nextSavedTrip,
   sanitizeSavedTrips,
   savedTripDays,
   savedTripId,
@@ -80,6 +81,21 @@ describe('savedTripDays', () => {
     assert.equal(isTripOver(late, '2026-11-12T21:44:00'), false);
     assert.equal(isTripOver(late, '2026-11-12T21:45:00'), true);
     assert.deepEqual(savedTripDays([late], '2026-11-12T21:45:00'), []);
+  });
+});
+
+describe('nextSavedTrip', () => {
+  const trips = [saved(saturday), saved(evening), saved(morning)];
+  const next = (now: string) => nextSavedTrip(trips, now)?.journey.departure;
+
+  it('is the trip under way until it arrives, then the one after it', () => {
+    assert.equal(next('2026-11-12T08:16:00'), morning.departure);
+    assert.equal(next('2026-11-12T08:17:00'), evening.departure);
+  });
+
+  it('is nothing while the next trip is more than twelve hours away', () => {
+    assert.equal(next('2026-11-13T22:12:00'), undefined);
+    assert.equal(next('2026-11-13T22:13:00'), saturday.departure);
   });
 });
 

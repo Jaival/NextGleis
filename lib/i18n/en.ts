@@ -9,10 +9,9 @@ function plural(count: number, one: string, other: string): string {
 
 export const en = {
   // Tabs
-  'tabs.home': 'Home',
-  'tabs.routes': 'Routes',
+  'tabs.now': 'Now',
+  'tabs.plan': 'Plan',
   'tabs.trips': 'Trips',
-  'tabs.settings': 'Settings',
 
   // Shared
   'common.offline': "You're offline",
@@ -37,13 +36,14 @@ export const en = {
   'error.retry': 'Try again',
 
   // Home
+  'home.nextTrip': (day: string) => `Next trip, ${day}`,
   'home.stations': 'Stations',
   'home.routes': 'Routes',
   'home.noStations': 'No stations yet',
   'home.noStationsMessage':
     'Search for a stop above and star it to get one-tap access to its board.',
   'home.noRoutes': 'No routes yet',
-  'home.noRoutesMessage': 'Find a route in the Routes tab and tap the star to save it here.',
+  'home.noRoutesMessage': 'Find a route in the Plan tab and tap the star to save it here.',
 
   // Nearby
   'nearby.title': 'Nearby',
@@ -165,7 +165,7 @@ export const en = {
   'trips.title': 'Trips',
   'trips.emptyTitle': 'No saved trips',
   'trips.emptyMessage':
-    'Open a connection in Routes and tap the bookmark. It stays here with its date, times and platforms.',
+    'Open a connection in Plan and tap the bookmark. It stays here with its date, times and platforms.',
   'trips.ends': (from: string, to: string) => `${from} → ${to}`,
   'trips.stale': (day: string, time: string) => `No live data. Last update: ${day}, ${time}.`,
 
@@ -181,7 +181,7 @@ export const en = {
   'trip.openBoard': (name: string) => `Open the board for ${name}`,
 
   // Routes
-  'routes.title': 'Routes',
+  'routes.title': 'Plan',
   'routes.from': 'From',
   'routes.to': 'To',
   'routes.fromPlaceholder': 'Where are you starting?',
@@ -287,10 +287,10 @@ export const en = {
   'settings.location': 'Location',
   'settings.useLocation': 'Use my location',
   'settings.useLocationText':
-    'Shows stops near you on Home and lets Routes start from where you are. When off, the app never reads your position.',
+    'Shows stops near you in the Now tab and lets Plan start from where you are. When off, the app never reads your position.',
   'settings.locationBlocked': 'Location access is blocked in your system settings.',
   'settings.privacyText':
-    'No account is required. Favorite stations, favorite routes, saved trips, and preferences are stored only on this device. To update a saved trip, the app asks the NextGleis server for that connection. If you use "Nearby" or "Current location" in Routes, your location is sent to the NextGleis server once to find stops and is not stored.',
+    'No account is required. Favorite stations, favorite routes, saved trips, and preferences are stored only on this device. To update a saved trip, the app asks the NextGleis server for that connection. If you use "Nearby" or "Current location" in Plan, your location is sent to the NextGleis server once to find stops and is not stored.',
   'settings.diagnostics': 'Send error reports',
   'settings.diagnosticsText':
     'Sends error reports and start-up times to help fix problems. No stops, searches, routes or location.',

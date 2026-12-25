@@ -19,6 +19,7 @@ import { JourneyCard } from '@/components/JourneyCard';
 import { LoadMoreButton } from '@/components/LoadMoreButton';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SearchField } from '@/components/SearchField';
+import { SettingsButton } from '@/components/SettingsButton';
 import { SignHeader } from '@/components/SignHeader';
 import { StationSearchResults } from '@/components/StationSearchResults';
 import { TripTimeSheet, type TripTime } from '@/components/TripTimeSheet';
@@ -270,35 +271,34 @@ export default function RoutesScreen() {
       <SignHeader
         title={t('routes.title')}
         right={
-          ready || from || to ? (
-            <View style={styles.headerActions}>
-              {ready ? (
-                <Pressable
-                  onPress={toggleSaved}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: saved }}
-                  accessibilityLabel={saved ? t('routes.unsave') : t('routes.save')}
-                  style={styles.headerButton}
-                >
-                  <Ionicons
-                    name={saved ? 'star' : 'star-outline'}
-                    size={22}
-                    color={colors.headerForeground}
-                  />
-                </Pressable>
-              ) : null}
-              {from || to ? (
-                <Pressable
-                  onPress={clear}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('routes.clear')}
-                  style={styles.headerButton}
-                >
-                  <Ionicons name="close" size={24} color={colors.headerForeground} />
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null
+          <View style={styles.headerActions}>
+            {ready ? (
+              <Pressable
+                onPress={toggleSaved}
+                accessibilityRole="button"
+                accessibilityState={{ selected: saved }}
+                accessibilityLabel={saved ? t('routes.unsave') : t('routes.save')}
+                style={styles.headerButton}
+              >
+                <Ionicons
+                  name={saved ? 'star' : 'star-outline'}
+                  size={22}
+                  color={colors.headerForeground}
+                />
+              </Pressable>
+            ) : null}
+            {from || to ? (
+              <Pressable
+                onPress={clear}
+                accessibilityRole="button"
+                accessibilityLabel={t('routes.clear')}
+                style={styles.headerButton}
+              >
+                <Ionicons name="close" size={24} color={colors.headerForeground} />
+              </Pressable>
+            ) : null}
+            <SettingsButton />
+          </View>
         }
       >
         <View style={styles.ends}>
@@ -731,7 +731,7 @@ function JourneyList({
       fromCoords,
       toCoords,
     },
-    // The Routes tab stays mounted while another tab or screen is open; don't
+    // The Plan tab stays mounted while another tab or screen is open; don't
     // poll then.
     isFocused,
   );

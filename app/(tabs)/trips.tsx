@@ -1,21 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router, useIsFocused } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { Fragment, useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
-import { JourneyCard } from '@/components/JourneyCard';
+import { SavedTripCard } from '@/components/SavedTripCard';
 import { ScreenContainer } from '@/components/ScreenContainer';
+import { SettingsButton } from '@/components/SettingsButton';
 import { SignHeader } from '@/components/SignHeader';
 import { useLanguage, useT } from '@/lib/i18n';
 import { savedTripDays } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { spacing, type Theme } from '@/lib/theme';
-import { formatTime, formatWallDay } from '@/lib/time';
+import { formatWallDay } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
-import { useSavedTripUpdates } from '@/lib/useSavedTrip';
 import { useTheme } from '@/lib/useTheme';
-import type { SavedTrip } from '@/types';
 
 // The connections the rider has saved, by day. Each one stays the connection
 // that was picked; only its delays and platforms move.
@@ -38,7 +37,7 @@ export default function TripsScreen() {
   return (
     // The header owns the top inset.
     <ScreenContainer edges={[]}>
-      <SignHeader title={t('trips.title')} />
+      <SignHeader title={t('trips.title')} right={<SettingsButton />} />
       {days.length === 0 ? (
         <EmptyState
           fill
@@ -64,13 +63,7 @@ export default function TripsScreen() {
                 {formatWallDay(day.date, language, t)}
               </Text>
               {day.trips.map((trip) => (
-                <SavedTripRow
-                  key={trip.id}
-                  trip={trip}
-                  now={now}
-                  subscribed={isFocused}
-                  noteStyle={styles.note}
-                />
+                <SavedTripCard key={trip.id} trip={trip} now={now} subscribed={isFocused} />
               ))}
             </Fragment>
           ))}
@@ -80,48 +73,10 @@ export default function TripsScreen() {
   );
 }
 
-function SavedTripRow({
-  trip,
-  now,
-  subscribed,
-  noteStyle,
-}: {
-  trip: SavedTrip;
-  now: string;
-  subscribed: boolean;
-  noteStyle: ReturnType<typeof createStyles>['note'];
-}) {
-  const t = useT();
-  const language = useLanguage();
-  const { isError, fetchStatus } = useSavedTripUpdates(trip, now, subscribed);
-  const { journey, updatedAt } = trip;
-
-  return (
-    <View>
-      <JourneyCard
-        journey={journey}
-        now={now}
-        title={t(
-          'trips.ends',
-          journey.legs[0]?.origin ?? '',
-          journey.legs.at(-1)?.destination ?? '',
-        )}
-        onOpen={() => router.push({ pathname: '/journey', params: { saved: trip.id } })}
-      />
-      {isError || fetchStatus === 'paused' ? (
-        <Text style={noteStyle}>
-          {t('trips.stale', formatWallDay(updatedAt, language, t), formatTime(updatedAt))}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
 function createStyles({ colors, type }: Theme) {
   return StyleSheet.create({
     list: { padding: spacing.lg, gap: spacing.md },
     // "today" is lower case because it also stands inside sentences.
     day: { ...type.headline, color: colors.foreground, textTransform: 'capitalize' },
-    note: { ...type.caption, color: colors.mutedForeground, marginTop: spacing.xs },
   });
 }
