@@ -8,8 +8,8 @@ Each step ships as its own PR and leaves the app usable.
 | Step | What | Status |
 |------|------|--------|
 | 1 | Saved trips: `GET /api/journey`, bookmark on a connection, Trips tab | DONE, PR #40 |
-| 2 | Tabs Now, Plan, Trips; Settings as an icon | CODE DONE, in review |
-| 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | TODO |
+| 2 | Tabs Now, Plan, Trips; Settings as an icon | DONE, PR #41 |
+| 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | CODE DONE, in review |
 | 4 | Anzeiger and Netzplan as separate layouts | TODO |
 | 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | TODO |
 | 6 | Reminder to leave | TODO |
@@ -22,9 +22,9 @@ Each step ships as its own PR and leaves the app usable.
    development PC). EFA networks give no refresh token, so their trips stay as saved.
 2. Settings moved to `app/settings.tsx` with the same URL, `/settings`. `/` and `/routes`
    keep their URLs too; only the labels change. Now shows the next saved trip on top.
-3. `bahnsteig` is the default skin in `lib/storage.ts` and `lib/settingsStore.ts`:
-   a stored `bahnsteig` must map to the new default. High contrast stays.
-   `test/palettes.test.ts` checks the contrast.
+3. The default layout is Netzplan, because it follows the system's light and dark as
+   Bahnsteig did; a stored `bahnsteig` maps to it. The colours are in
+   `lib/palettes.ts`, `test/palettes.test.ts` checks the contrast of all 18 sets.
 4. Same data and behaviour, different components for the board, the
    connection list, the connection and the trips.
 5. Minimum change time is `transferTime` in hafas-client; check what EFA offers.

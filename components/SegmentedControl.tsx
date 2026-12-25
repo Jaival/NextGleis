@@ -1,13 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { tap } from '@/lib/haptics';
-import { duration, easing } from '@/lib/motion';
+import { curve, duration } from '@/lib/motion';
 import { spacing, type Theme } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 
@@ -36,36 +31,19 @@ export function SegmentedControl<T extends string>({
 
   // Measured once per segment with onLayout, never per frame.
   const [rects, setRects] = useState<Record<string, Rect>>({});
-  const x = useSharedValue(0);
-  const width = useSharedValue(0);
-  const opacity = useSharedValue(0);
-  const placed = useRef(false);
+  const rect = rects[value];
 
-  useEffect(() => {
-    const rect = rects[value];
-    if (!rect) return;
-    // The first placement is a measurement result, not a state change — sliding
-    // in from x=0 on mount would animate something the user never changed.
-    if (!placed.current || reduced) {
-      placed.current = true;
-      x.set(rect.x);
-      width.set(rect.width);
-      opacity.set(1);
-      return;
-    }
-    const config = { duration: duration.base, easing: easing.inOut };
-    x.set(withTiming(rect.x, config));
-    width.set(withTiming(rect.width, config));
-  }, [value, rects, reduced, x, width, opacity]);
-
+  // A CSS transition, so React always holds the thumb's real position. With an
+  // animated style Reanimated copies the end state back half a second later, and
+  // a theme change in between could leave the thumb at zero width.
   // The sanctioned width animation: the thumb is absolutely positioned with no
   // children, so nothing re-lays-out, and its corner radius survives — scaleX
   // would smear the pill into an oval.
-  const thumbStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() }],
-    width: width.get(),
-    opacity: opacity.get(),
-  }));
+  const thumbMotion = {
+    transitionProperty: ['transform', 'width'] as ('transform' | 'width')[],
+    transitionDuration: reduced ? 0 : duration.base,
+    transitionTimingFunction: curve.inOut,
+  };
 
   return (
     <View
@@ -73,7 +51,16 @@ export function SegmentedControl<T extends string>({
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
     >
-      <Animated.View style={[styles.thumb, thumbStyle]} />
+      {/* Mounted in place once its segment is measured, so it doesn't slide in. */}
+      {rect ? (
+        <Animated.View
+          style={[
+            styles.thumb,
+            { width: rect.width, transform: [{ translateX: rect.x }] },
+            thumbMotion,
+          ]}
+        />
+      ) : null}
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -123,7 +110,6 @@ function createStyles({ colors, type, radii }: Theme) {
       borderRadius: radii.sm,
       borderCurve: 'continuous',
       backgroundColor: colors.card,
-      boxShadow: colors.shadowCard,
     },
     segment: {
       flex: 1,

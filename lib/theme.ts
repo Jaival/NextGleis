@@ -1,17 +1,18 @@
 import type { TextStyle } from 'react-native';
-import type { Skin } from '@/types';
+import type { ColorFamily, ColorStrength, FontPair, Skin } from '@/types';
 import { contrastRatio, ensureContrast, mix } from './contrast';
-import { PALETTES, PRODUCT, STATUS, type Palette } from './palettes';
+import { colorSet, type Palette, type ProductColors, type Status } from './palettes';
 
 // Tokens still follow shadcn/ui's convention: every surface token has a
-// matching `*Foreground` for the text and icons drawn on it. A skin is a set
-// of values for those tokens (lib/palettes.ts) plus a type rule and a shape
-// rule (below). Components only ever name a role (`muted`, `sign`,
-// `highlight`), so adding or changing a skin never touches a component.
+// matching `*Foreground` for the text and icons drawn on it. The colour family
+// and strength give the values for those tokens (lib/palettes.ts); the skin
+// decides how they map, plus a type rule and a shape rule (below). Components
+// only ever name a role (`muted`, `sign`, `highlight`), so adding or changing
+// a colour family never touches a component.
 
 export type ThemeColors = Palette &
-  (typeof STATUS)[Skin]['light'] & {
-    product: (typeof PRODUCT)[Skin];
+  Status & {
+    product: ProductColors;
     skeleton: string;
   };
 
@@ -23,23 +24,22 @@ const AAA = 7;
 function highContrast(colors: ThemeColors, isDark: boolean): ThemeColors {
   const ink = isDark ? '#FFFFFF' : '#000000';
   const surfaces = [colors.background, colors.card, colors.muted];
-  // Badge text is white (or near-black on Anzeiger), so it is the fill that
-  // moves: pushing white text toward black would make it worse, not better.
+  // On a badge it is the fill that moves, away from its text: toward black under
+  // white text, toward white under dark text.
+  const isLight = (color: string) =>
+    contrastRatio(color, '#000000') > contrastRatio(color, '#FFFFFF');
   const product = Object.fromEntries(
     Object.entries(colors.product).map(([key, { bg, fg }]) => [
       key,
-      { bg: ensureContrast(bg, [fg], AAA, '#000000'), fg },
+      { bg: ensureContrast(bg, [fg], AAA, isLight(fg) ? '#000000' : '#FFFFFF'), fg },
     ]),
   ) as ThemeColors['product'];
   // Header, sign and highlight text can be light on dark or dark on light in
   // any mode, so each pair moves toward whichever pole its own text is nearer.
   const pair = (text: string, bg: string) =>
-    ensureContrast(
-      text,
-      [bg],
-      AAA,
-      contrastRatio(text, '#FFFFFF') > contrastRatio(text, '#000000') ? '#FFFFFF' : '#000000',
-    );
+    ensureContrast(text, [bg], AAA, isLight(text) ? '#FFFFFF' : '#000000');
+  // White on the Trains 1986 bar has nowhere to go, so the bar moves as well.
+  const headerForeground = pair(colors.headerForeground, colors.header);
 
   return {
     ...colors,
@@ -49,7 +49,13 @@ function highContrast(colors: ThemeColors, isDark: boolean): ThemeColors {
     input: mix(colors.input, ink, 0.45),
     primary: ensureContrast(colors.primary, [colors.primaryForeground, colors.card], AAA, ink),
     accentForeground: ensureContrast(colors.accentForeground, [colors.accent], AAA, ink),
-    headerForeground: pair(colors.headerForeground, colors.header),
+    header: ensureContrast(
+      colors.header,
+      [headerForeground],
+      AAA,
+      isLight(headerForeground) ? '#000000' : '#FFFFFF',
+    ),
+    headerForeground,
     signForeground: pair(colors.signForeground, colors.sign),
     highlightForeground: pair(colors.highlightForeground, colors.highlight),
     onTime: ensureContrast(colors.onTime, [...surfaces, colors.onTimeSoft], AAA, ink),
@@ -59,22 +65,33 @@ function highContrast(colors: ThemeColors, isDark: boolean): ThemeColors {
   };
 }
 
-export function buildColors(skin: Skin, isDark: boolean, contrast: boolean): ThemeColors {
-  const mode = isDark ? 'dark' : 'light';
-  const palette = PALETTES[skin][mode];
-  const colors = {
-    ...palette,
-    ...STATUS[skin][mode],
-    product: PRODUCT[skin],
-    skeleton: palette.border,
-  };
+export type Look = {
+  skin: Skin;
+  colorFamily: ColorFamily;
+  colorStrength: ColorStrength;
+};
+
+function buildColors(look: Look, isDark: boolean, contrast: boolean): ThemeColors {
+  const { palette, status, product } = colorSet(
+    look.skin,
+    look.colorFamily,
+    look.colorStrength,
+    isDark,
+  );
+  const colors = { ...palette, ...status, product, skeleton: palette.border };
   return contrast ? highContrast(colors, isDark) : colors;
 }
 
-// The swatch shown for each skin in Settings.
-export function skinSwatch(skin: Skin, isDark: boolean) {
-  const { background, sign, highlight, foreground } = PALETTES[skin][isDark ? 'dark' : 'light'];
-  return { background, sign, highlight, foreground };
+// The swatch shown for each colour family in Settings, in the skin and strength
+// picked now.
+export function familySwatch(look: Look, isDark: boolean) {
+  const { palette, product } = colorSet(look.skin, look.colorFamily, look.colorStrength, isDark);
+  return {
+    background: palette.background,
+    sign: palette.sign,
+    line: product.suburban.bg,
+    highlight: palette.highlight,
+  };
 }
 
 // Named steps for every (fontSize, fontWeight) pair actually in use across the
@@ -115,81 +132,77 @@ export type TypeScale = Record<TypeKey, TextStyle>;
 // Font files loaded in app/_layout.tsx. A custom font carries one weight per
 // file, so each weight maps to its own family and `fontWeight` is dropped —
 // left in, Android would fake a bolder cut on top of the real one.
-export const SKIN_FONTS = {
-  IBMPlexMono_400Regular: require('@expo-google-fonts/ibm-plex-mono/400Regular/IBMPlexMono_400Regular.ttf'),
-  IBMPlexMono_500Medium: require('@expo-google-fonts/ibm-plex-mono/500Medium/IBMPlexMono_500Medium.ttf'),
-  IBMPlexMono_600SemiBold: require('@expo-google-fonts/ibm-plex-mono/600SemiBold/IBMPlexMono_600SemiBold.ttf'),
-  IBMPlexMono_700Bold: require('@expo-google-fonts/ibm-plex-mono/700Bold/IBMPlexMono_700Bold.ttf'),
-  Archivo_400Regular: require('@expo-google-fonts/archivo/400Regular/Archivo_400Regular.ttf'),
-  Archivo_500Medium: require('@expo-google-fonts/archivo/500Medium/Archivo_500Medium.ttf'),
-  Archivo_600SemiBold: require('@expo-google-fonts/archivo/600SemiBold/Archivo_600SemiBold.ttf'),
-  Archivo_700Bold: require('@expo-google-fonts/archivo/700Bold/Archivo_700Bold.ttf'),
-  Archivo_800ExtraBold: require('@expo-google-fonts/archivo/800ExtraBold/Archivo_800ExtraBold.ttf'),
+export const FONT_FILES = {
+  BarlowSemiCondensed_400Regular: require('@expo-google-fonts/barlow-semi-condensed/400Regular/BarlowSemiCondensed_400Regular.ttf'),
+  BarlowSemiCondensed_500Medium: require('@expo-google-fonts/barlow-semi-condensed/500Medium/BarlowSemiCondensed_500Medium.ttf'),
+  BarlowSemiCondensed_600SemiBold: require('@expo-google-fonts/barlow-semi-condensed/600SemiBold/BarlowSemiCondensed_600SemiBold.ttf'),
+  BarlowSemiCondensed_700Bold: require('@expo-google-fonts/barlow-semi-condensed/700Bold/BarlowSemiCondensed_700Bold.ttf'),
+  Jost_400Regular: require('@expo-google-fonts/jost/400Regular/Jost_400Regular.ttf'),
+  Jost_500Medium: require('@expo-google-fonts/jost/500Medium/Jost_500Medium.ttf'),
+  Jost_600SemiBold: require('@expo-google-fonts/jost/600SemiBold/Jost_600SemiBold.ttf'),
+  Jost_700Bold: require('@expo-google-fonts/jost/700Bold/Jost_700Bold.ttf'),
+  OverpassMono_400Regular: require('@expo-google-fonts/overpass-mono/400Regular/OverpassMono_400Regular.ttf'),
+  OverpassMono_500Medium: require('@expo-google-fonts/overpass-mono/500Medium/OverpassMono_500Medium.ttf'),
+  OverpassMono_600SemiBold: require('@expo-google-fonts/overpass-mono/600SemiBold/OverpassMono_600SemiBold.ttf'),
+  OverpassMono_700Bold: require('@expo-google-fonts/overpass-mono/700Bold/OverpassMono_700Bold.ttf'),
+  Overpass_400Regular: require('@expo-google-fonts/overpass/400Regular/Overpass_400Regular.ttf'),
+  Overpass_500Medium: require('@expo-google-fonts/overpass/500Medium/Overpass_500Medium.ttf'),
+  Overpass_600SemiBold: require('@expo-google-fonts/overpass/600SemiBold/Overpass_600SemiBold.ttf'),
+  Overpass_700Bold: require('@expo-google-fonts/overpass/700Bold/Overpass_700Bold.ttf'),
 };
 
-type FontFamily = keyof typeof SKIN_FONTS;
+type FontFamily = 'BarlowSemiCondensed' | 'Jost' | 'OverpassMono' | 'Overpass';
 
-// Family by weight. Anzeiger has no 800: its 800 tokens use 700.
-const PLEX_MONO: Record<string, FontFamily> = {
-  '400': 'IBMPlexMono_400Regular',
-  '500': 'IBMPlexMono_500Medium',
-  '600': 'IBMPlexMono_600SemiBold',
-  '700': 'IBMPlexMono_700Bold',
-  '800': 'IBMPlexMono_700Bold',
-};
-const ARCHIVO: Record<string, FontFamily> = {
-  '400': 'Archivo_400Regular',
-  '500': 'Archivo_500Medium',
-  '600': 'Archivo_600SemiBold',
-  '700': 'Archivo_700Bold',
-  '800': 'Archivo_800ExtraBold',
+export const FONT_PAIRS: FontPair[] = ['station', 'road'];
+
+const FONTS: Record<FontPair, Record<Skin, FontFamily>> = {
+  station: { anzeiger: 'BarlowSemiCondensed', netzplan: 'Jost' },
+  road: { anzeiger: 'OverpassMono', netzplan: 'Overpass' },
 };
 
-// The family a skin's regular weight is registered under; useTheme asks
-// `isLoaded` for it. `undefined` means the skin uses the system font.
-export const SKIN_FONT_PROBE: Record<Skin, FontFamily | undefined> = {
-  bahnsteig: undefined,
-  anzeiger: 'IBMPlexMono_400Regular',
-  netzplan: 'Archivo_400Regular',
+// None of the families is loaded in 800: those tokens use 700.
+const FONT_CUT: Record<string, string> = {
+  '400': '400Regular',
+  '500': '500Medium',
+  '600': '600SemiBold',
+  '700': '700Bold',
+  '800': '700Bold',
 };
 
-// Anzeiger sets labels in capitals like a departure board; running text keeps
-// its case.
-const ANZEIGER_UPPERCASE = new Set<TypeKey>([
-  'largeTitle',
-  'title',
-  'display',
-  'headline',
-  'headlineMedium',
-  'subheadBold',
-  'subheadMedium',
-  'subhead',
-  'calloutBold',
-  'calloutMedium',
-  'overline',
-]);
+// The name the regular weight is registered under; useTheme asks `isLoaded`
+// for it.
+export const fontProbe = (skin: Skin, fontPair: FontPair) =>
+  `${FONTS[fontPair][skin]}_${FONT_CUT['400']}`;
 
-// Until a skin's font files are in (or if loading failed), its type rules
-// still apply but the text stays in the system font, rather than naming a
-// family the platform can't find.
-function buildType(skin: Skin, fontsLoaded: boolean): TypeScale {
-  if (skin === 'bahnsteig') return baseType;
-  const families = skin === 'anzeiger' ? PLEX_MONO : ARCHIVO;
+// Points added to every size from 14 up, so that a row holds about as much text
+// in each family: Barlow Semi Condensed is narrow, Overpass Mono is wide.
+const SIZE_STEP: Record<FontFamily, number> = {
+  BarlowSemiCondensed: 1,
+  Jost: 0,
+  OverpassMono: -1,
+  Overpass: 0,
+};
+
+// Until the font files are in (or if loading failed), the type rules still
+// apply but the text stays in the system font, rather than naming a family the
+// platform can't find.
+function buildType(skin: Skin, fontPair: FontPair, fontsLoaded: boolean): TypeScale {
+  const family = FONTS[fontPair][skin];
   const entries = Object.entries(baseType).map(([key, token]) => {
     const { fontWeight, ...rest } = token as TextStyle & { fontSize: number; fontWeight: string };
-    let style: TextStyle = fontsLoaded
-      ? { ...rest, fontFamily: families[fontWeight] }
+    const style: TextStyle = fontsLoaded
+      ? { ...rest, fontFamily: `${family}_${FONT_CUT[fontWeight]}` }
       : { ...rest, fontWeight: fontWeight as TextStyle['fontWeight'] };
+    if (rest.fontSize >= 14) style.fontSize = rest.fontSize + SIZE_STEP[family];
     if (skin === 'anzeiger') {
-      // Mono is wide, so every size from 14 up gives one point back.
-      if (rest.fontSize >= 14) style = { ...style, fontSize: rest.fontSize - 1 };
-      if (ANZEIGER_UPPERCASE.has(key as TypeKey)) {
-        style = { ...style, textTransform: 'uppercase', letterSpacing: 0.3 };
-      }
+      // Board lettering is evenly spaced. Only section labels are in capitals:
+      // the other tokens also set stop names, and "ß" has no capital in Barlow.
+      if (key === 'overline') style.textTransform = 'uppercase';
+      else delete style.letterSpacing;
     } else if (key === 'largeTitle') {
-      style = { ...style, letterSpacing: -1.2 };
+      style.letterSpacing = -1.2;
     } else if (key === 'title') {
-      style = { ...style, letterSpacing: -0.9 };
+      style.letterSpacing = -0.9;
     }
     return [key, style];
   });
@@ -200,8 +213,6 @@ function buildType(skin: Skin, fontsLoaded: boolean): TypeScale {
 // rail, the spinner well). `pill` may be square (Anzeiger).
 function buildRadii(skin: Skin) {
   switch (skin) {
-    case 'bahnsteig':
-      return { sm: 8, md: 12, lg: 17, xl: 24, pill: 999, round: 999 };
     case 'anzeiger':
       return { sm: 0, md: 0, lg: 0, xl: 0, pill: 0, round: 999 };
     case 'netzplan':
@@ -230,21 +241,23 @@ export type Theme = {
   statusBarStyle: 'light' | 'dark';
 };
 
-export function buildTheme(options: {
-  skin: Skin;
-  isDark: boolean;
-  highContrast: boolean;
-  fontsLoaded: boolean;
-}): Theme {
-  const { skin, highContrast: contrast, fontsLoaded } = options;
+export function buildTheme(
+  options: Look & {
+    fontPair: FontPair;
+    isDark: boolean;
+    highContrast: boolean;
+    fontsLoaded: boolean;
+  },
+): Theme {
+  const { skin, fontPair, highContrast: contrast, fontsLoaded } = options;
   // Anzeiger has one appearance, whatever the system or the user picked.
   const isDark = skin === 'anzeiger' ? true : options.isDark;
-  const colors = buildColors(skin, isDark, contrast);
+  const colors = buildColors(options, isDark, contrast);
   return {
     skin,
     isDark,
     colors,
-    type: buildType(skin, fontsLoaded),
+    type: buildType(skin, fontPair, fontsLoaded),
     radii: buildRadii(skin),
     statusBarStyle: contrastRatio(colors.header, '#FFFFFF') >= 3 ? 'light' : 'dark',
   };

@@ -59,7 +59,8 @@ Not features, but needed before the first store release.
 | 2.13 | **Saved route opens "leave now"** — opening a saved route from Home resets a picked time on Routes ☐ | Decided 2026-11-21, `docs/HANDOFF.md`. Small PR from `main` after the plan 009 chain merges |
 | 2.14 | **Spinner only on pull-down** — the Routes and connection screens show the pull-to-refresh spinner only when the rider pulls, not on every refetch ☐ | Decided 2026-11-21, `docs/HANDOFF.md`. UI only; small PR from `main` after the chain merges |
 | 2.15 | **Saved trips** — keep one exact connection with its date, times and changes; listed by day in Trips, with live delays ◐ | Plan 010 step 1. `/api/journey` refreshes one connection. Seen on the emulator with a Berlin (VBB) trip: save, refresh, restart without a server, remove. RMV refresh checked on the live backend on 2026-12-25 |
-| 2.16 | **Tabs Now, Plan, Trips** — Settings is an icon on each tab; Now shows the next saved trip on top ◐ | Plan 010 step 2. Seen on the emulator in the Anzeiger skin, English and German. Other skins not seen |
+| 2.16 | **Tabs Now, Plan, Trips** — Settings is an icon on each tab; Now shows the next saved trip on top ◐ | Plan 010 step 2. Seen on the emulator in English and German |
+| 2.17 | **Colours and fonts** — three colour families (Ocean 1974, Blue display, Trains 1986) in Full or Muted, two font pairs (Station sign, Road sign); Bahnsteig removed ◐ | Plan 010 step 3. Contrast of all 18 colour sets is tested. Seen on the emulator: both layouts and font pairs, Ocean and Blue and Trains, muted, light and dark, German, high contrast on a board. Not every combination seen; iOS not seen |
 | 2.7 | **Share** a board or route as a link that opens the app | `nextgleis://` scheme exists; add web fallback page on the backend |
 | 2.8 | **Offline last-known board** | Persist the React Query cache for favorites |
 

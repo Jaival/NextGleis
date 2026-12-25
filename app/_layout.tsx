@@ -22,7 +22,7 @@ import { queryClient } from '@/lib/queryClient';
 import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
-import { SKIN_FONTS } from '@/lib/theme';
+import { FONT_FILES } from '@/lib/theme';
 import { berlinNow } from '@/lib/time';
 import { useTheme } from '@/lib/useTheme';
 
@@ -66,10 +66,9 @@ function RootLayout() {
   const recentStopsHydrated = useRecentStopsStore((s) => s.hydrated);
   const savedTripsHydrated = useSavedTripsStore((s) => s.hydrated);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
-  // The Anzeiger and Netzplan font files. Loaded whatever the skin, so
-  // switching in Settings is instant; a failed load leaves a skin on the system
-  // font.
-  const [fontsLoaded, fontError] = useFonts(SKIN_FONTS);
+  // Both font pairs, for both skins. Loaded whatever the settings, so switching
+  // in Settings is instant; a failed load leaves the text in the system font.
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const hydrated =
     favoritesHydrated &&
     routesHydrated &&

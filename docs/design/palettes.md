@@ -6,6 +6,12 @@ line colour on paper at least 3:1. The default is Ocean 1974, full.
 Sources: [Produktfarben der Bundesbahn](https://de.wikipedia.org/wiki/Produktfarben_der_Deutschen_Bundesbahn),
 [RAL railway colours](https://de.wikipedia.org/wiki/RAL-Eisenbahnfarben).
 
+`lib/palettes.ts` holds these values. What the tables do not name is derived there:
+
+- Cancelled has a red of its own per layout and strength.
+- U-Bahn has the colour of the S-Bahn. High-speed and other long-distance trains share one colour.
+- Soft tints, chips and form outlines are mixes of two colours from the same column.
+
 ## Anzeiger (dark only)
 
 | Role | Blue display, full | Blue display, muted | Ocean 1974, full | Ocean 1974, muted | Trains 1986, full | Trains 1986, muted |

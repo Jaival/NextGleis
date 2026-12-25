@@ -134,7 +134,6 @@ function createStyles({ colors, type, radii }: Theme) {
       borderCurve: 'continuous',
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-      boxShadow: colors.shadowCard,
       overflow: 'hidden',
     },
     body: { flex: 1, minWidth: 0, padding: spacing.md, gap: spacing.sm, justifyContent: 'center' },

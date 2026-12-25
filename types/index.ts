@@ -174,15 +174,22 @@ export type SavedTrip = {
 };
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type Skin = 'bahnsteig' | 'anzeiger' | 'netzplan';
+export type Skin = 'anzeiger' | 'netzplan';
+export type ColorFamily = 'ocean' | 'blue' | 'trains';
+export type ColorStrength = 'full' | 'muted';
+export type FontPair = 'station' | 'road';
 
 export type Language = 'en' | 'de';
 export type LanguageSetting = 'system' | Language;
 
 export type AppSettings = {
   themeMode: ThemeMode;
-  // The look: colours, type and corner shape. See lib/theme.ts.
+  // The look: type rules and corner shape, see lib/theme.ts. The colours and the
+  // fonts are settings of their own.
   skin: Skin;
+  colorFamily: ColorFamily;
+  colorStrength: ColorStrength;
+  fontPair: FontPair;
   // Pushes text to 7:1 and darkens borders on top of whichever theme is picked.
   highContrast: boolean;
   language: LanguageSetting;

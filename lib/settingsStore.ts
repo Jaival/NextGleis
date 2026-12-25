@@ -2,7 +2,15 @@ import { Observe } from 'expo-observe';
 import { Appearance } from 'react-native';
 import { create } from 'zustand';
 import { getSettings, saveSettings } from './storage';
-import type { AppSettings, LanguageSetting, Skin, ThemeMode } from '@/types';
+import type {
+  AppSettings,
+  ColorFamily,
+  ColorStrength,
+  FontPair,
+  LanguageSetting,
+  Skin,
+  ThemeMode,
+} from '@/types';
 
 // Makes native-rendered chrome (dialogs, keyboard, etc.) follow the in-app
 // theme override instead of only the OS-level system setting.
@@ -32,6 +40,9 @@ type SettingsState = AppSettings & {
   hydrate: () => Promise<void>;
   setThemeMode: (mode: ThemeMode) => Promise<void>;
   setSkin: (skin: Skin) => Promise<void>;
+  setColorFamily: (colorFamily: ColorFamily) => Promise<void>;
+  setColorStrength: (colorStrength: ColorStrength) => Promise<void>;
+  setFontPair: (fontPair: FontPair) => Promise<void>;
   setHighContrast: (highContrast: boolean) => Promise<void>;
   setLanguage: (language: LanguageSetting) => Promise<void>;
   completeOnboarding: () => Promise<void>;
@@ -48,6 +59,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     const {
       themeMode,
       skin,
+      colorFamily,
+      colorStrength,
+      fontPair,
       highContrast,
       language,
       onboarded,
@@ -58,6 +72,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     await saveSettings({
       themeMode,
       skin,
+      colorFamily,
+      colorStrength,
+      fontPair,
       highContrast,
       language,
       onboarded,
@@ -69,7 +86,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
 
   return {
     themeMode: 'system',
-    skin: 'bahnsteig',
+    skin: 'netzplan',
+    colorFamily: 'ocean',
+    colorStrength: 'full',
+    fontPair: 'station',
     highContrast: false,
     language: 'system',
     onboarded: false,
@@ -98,6 +118,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       applyColorScheme(get().themeMode, skin);
       await update({ skin });
     },
+
+    setColorFamily: (colorFamily) => update({ colorFamily }),
+
+    setColorStrength: (colorStrength) => update({ colorStrength }),
+
+    setFontPair: (fontPair) => update({ fontPair }),
 
     setHighContrast: (highContrast) => update({ highContrast }),
 

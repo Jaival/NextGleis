@@ -278,7 +278,7 @@ function StopRow({
   const delayed = !stop.cancelled && Boolean(delay);
   const platformChanged = Boolean(stop.platform && stop.plannedPlatform);
   // On the highlight fill the dot takes its foreground, as the text does: `primary`
-  // is amber in Anzeiger and pale in the dark skins, and vanishes on it.
+  // is the same colour in Anzeiger and pale in dark Netzplan, and vanishes on it.
   const dotColor = own
     ? colors.highlightForeground
     : passed
@@ -420,7 +420,7 @@ function createStyles({ colors, type, radii }: Theme) {
       width: 2,
       backgroundColor: colors.border,
     },
-    // `border` is faint on the highlight fill (Bahnsteig light); the foreground
+    // `border` is faint on the highlight fill; the foreground
     // at partial opacity stays a line, not a shout.
     railLineOwn: { backgroundColor: colors.highlightForeground, opacity: 0.35 },
     railStart: { top: '50%' },

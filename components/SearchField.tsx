@@ -60,9 +60,8 @@ export function SearchField({
       />
       <View style={styles.inputSlot}>
         <TextInput
-          // Android keeps the typeface a TextInput had, so after a skin switch back
-          // to the system font the typed text stayed in Plex Mono. A new key per
-          // family mounts a fresh input.
+          // Android keeps the typeface a TextInput had after a switch to another
+          // font. A new key per family mounts a fresh input.
           key={theme.type.input.fontFamily ?? 'system'}
           style={styles.input}
           // The native hint wraps to a second line at a large font and is cut, so
@@ -146,7 +145,7 @@ function createStyles({ colors, type, radii }: Theme, tone: 'default' | 'header'
     },
     placeholderBox: { ...StyleSheet.absoluteFill, justifyContent: 'center', pointerEvents: 'none' },
     placeholder: {
-      // Archivo's last glyph overhangs its measured width by a few px and was cut.
+      // The last glyph can overhang its measured width by a few px and was cut.
       paddingEnd: spacing.xs,
       color: onHeader ? mix(colors.header, colors.headerForeground, 0.7) : colors.mutedForeground,
     },

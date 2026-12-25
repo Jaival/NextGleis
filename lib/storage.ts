@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppSettings, FavoriteRoute, FavoriteStation, RecentStop, SavedTrip } from '@/types';
-import { SKINS } from './palettes';
+import { COLOR_FAMILIES, COLOR_STRENGTHS, SKINS } from './palettes';
+import { FONT_PAIRS } from './theme';
 import { sanitizeRecentStops } from './recentStops';
 
 const FAVORITES_KEY = 'favorites';
@@ -72,7 +73,10 @@ export async function saveSavedTrips(trips: SavedTrip[]): Promise<void> {
 
 const defaultSettings: AppSettings = {
   themeMode: 'system',
-  skin: 'bahnsteig',
+  skin: 'netzplan',
+  colorFamily: 'ocean',
+  colorStrength: 'full',
+  fontPair: 'station',
   highContrast: false,
   language: 'system',
   onboarded: false,
@@ -93,10 +97,17 @@ export async function getSettings(): Promise<AppSettings> {
     {},
   );
   const settings = { ...defaultSettings, ...stored };
-  // A skin removed in a later version must not leave the app looking up a
-  // palette that no longer exists.
-  if (!SKINS.includes(settings.skin)) settings.skin = defaultSettings.skin;
-  return settings;
+  // A look removed in a later version (as the Bahnsteig skin was) must not leave
+  // the app looking up a palette or font that no longer exists.
+  const known = <T>(options: T[], value: T, fallback: T) =>
+    options.includes(value) ? value : fallback;
+  return {
+    ...settings,
+    skin: known(SKINS, settings.skin, defaultSettings.skin),
+    colorFamily: known(COLOR_FAMILIES, settings.colorFamily, defaultSettings.colorFamily),
+    colorStrength: known(COLOR_STRENGTHS, settings.colorStrength, defaultSettings.colorStrength),
+    fontPair: known(FONT_PAIRS, settings.fontPair, defaultSettings.fontPair),
+  };
 }
 
 export async function saveSettings(settings: AppSettings): Promise<void> {
