@@ -18,8 +18,8 @@ Each step ships as its own PR and leaves the app usable.
 
 1. The backend must be deployed before an app build that uses it. Until then the app
    shows the stored copy with a "no live data" note. The refresh is proven live
-   for VBB, VBN and NAH.SH. RMV is not tested: it cannot be reached from the development
-   PC. EFA networks give no refresh token, so their trips stay as saved.
+   for VBB, VBN, NAH.SH and, on the deployed backend, RMV (it cannot be reached from the
+   development PC). EFA networks give no refresh token, so their trips stay as saved.
 2. Settings moved to `app/settings.tsx` with the same URL, `/settings`. `/` and `/routes`
    keep their URLs too; only the labels change. Now shows the next saved trip on top.
 3. `bahnsteig` is the default skin in `lib/storage.ts` and `lib/settingsStore.ts`:

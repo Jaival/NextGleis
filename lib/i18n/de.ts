@@ -294,7 +294,7 @@ export const de: Messages = {
   'settings.location': 'Standort',
   'settings.useLocation': 'Meinen Standort verwenden',
   'settings.useLocationText':
-    'Zeigt Haltestellen in deiner Nähe im Tab „Jetzt“ und lässt Routen dort beginnen, wo du bist. Wenn aus, liest die App deinen Standort nie aus.',
+    'Zeigt Haltestellen in deiner Nähe im Tab „Jetzt“ und lässt dich in „Planen“ dort starten, wo du bist. Wenn aus, liest die App deinen Standort nie aus.',
   'settings.locationBlocked': 'Standortzugriff ist in den Systemeinstellungen gesperrt.',
   'settings.privacy': 'Datenschutz',
   'settings.privacyText':
