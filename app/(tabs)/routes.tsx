@@ -83,19 +83,42 @@ function endLabels(end: End, t: Translate): { title: string; placeholder: string
     : { title: t('routes.to'), placeholder: t('routes.toPlaceholder'), role: t('routes.toRole') };
 }
 
+function parseCoordParam(
+  rawLat: string | undefined,
+  rawLon: string | undefined,
+): { latitude: number; longitude: number } | undefined {
+  if (rawLat === undefined || rawLon === undefined) return undefined;
+  const latitude = Number(rawLat);
+  const longitude = Number(rawLon);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  ) {
+    return undefined;
+  }
+  return { latitude, longitude };
+}
+
 export default function RoutesScreen() {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
   const t = useT();
   const language = useLanguage();
-  const { fromEva, fromName, toEva, toName, opened } = useLocalSearchParams<{
-    fromEva?: string;
-    fromName?: string;
-    toEva?: string;
-    toName?: string;
-    opened?: string;
-  }>();
+  const { fromEva, fromName, fromLat, fromLon, toEva, toName, toLat, toLon, opened } =
+    useLocalSearchParams<{
+      fromEva?: string;
+      fromName?: string;
+      fromLat?: string;
+      fromLon?: string;
+      toEva?: string;
+      toName?: string;
+      toLat?: string;
+      toLon?: string;
+      opened?: string;
+    }>();
 
   const [from, setFrom] = useState<Stop | null>(null);
   const [to, setTo] = useState<Stop | null>(null);
@@ -115,8 +138,10 @@ export default function RoutesScreen() {
   const [appliedParams, setAppliedParams] = useState<string | null>(null);
   if (paramsKey && paramsKey !== appliedParams && fromEva && fromName && toEva && toName) {
     setAppliedParams(paramsKey);
-    setFrom({ id: fromEva, name: fromName });
-    setTo({ id: toEva, name: toName });
+    const parsedFromCoords = parseCoordParam(fromLat, fromLon);
+    const parsedToCoords = parseCoordParam(toLat, toLon);
+    setFrom({ id: fromEva, name: fromName, ...parsedFromCoords });
+    setTo({ id: toEva, name: toName, ...parsedToCoords });
     setTripTime(LEAVE_NOW);
     setEditing(null);
   }
@@ -163,7 +188,18 @@ export default function RoutesScreen() {
     if (saved) {
       removeFavoriteRoute(routeId(from.id, to.id));
     } else {
-      addFavoriteRoute({ fromEva: from.id, fromName: from.name, toEva: to.id, toName: to.name });
+      addFavoriteRoute({
+        fromEva: from.id,
+        fromName: from.name,
+        toEva: to.id,
+        toName: to.name,
+        ...(from.latitude !== undefined && from.longitude !== undefined
+          ? { fromLat: from.latitude, fromLon: from.longitude }
+          : {}),
+        ...(to.latitude !== undefined && to.longitude !== undefined
+          ? { toLat: to.latitude, toLon: to.longitude }
+          : {}),
+      });
     }
   };
 
@@ -382,8 +418,20 @@ export default function RoutesScreen() {
                 key={route.id}
                 onPress={() => {
                   tap.light();
-                  setFrom({ id: route.fromEva, name: route.fromName });
-                  setTo({ id: route.toEva, name: route.toName });
+                  setFrom({
+                    id: route.fromEva,
+                    name: route.fromName,
+                    ...(route.fromLat !== undefined && route.fromLon !== undefined
+                      ? { latitude: route.fromLat, longitude: route.fromLon }
+                      : {}),
+                  });
+                  setTo({
+                    id: route.toEva,
+                    name: route.toName,
+                    ...(route.toLat !== undefined && route.toLon !== undefined
+                      ? { latitude: route.toLat, longitude: route.toLon }
+                      : {}),
+                  });
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={t(

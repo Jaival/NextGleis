@@ -156,6 +156,10 @@ export type FavoriteRoute = {
   fromName: string;
   toEva: string;
   toName: string;
+  fromLat?: number;
+  fromLon?: number;
+  toLat?: number;
+  toLon?: number;
   order: number;
 };
 

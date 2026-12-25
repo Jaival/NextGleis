@@ -148,15 +148,21 @@ const EVA_NETWORKS: readonly NetworkId[] = ['vbn', 'insa', 'nahsh'];
 
 export function resolveEva(eva: string): Promise<StopRef> {
   return cached(`eva:${eva}`, LOOKUP_TTL_MS, async () => {
+    let lastUpstreamError: unknown;
     for (const network of EVA_NETWORKS) {
       const ref: StopRef = { network, id: eva };
       try {
         await locate(ref);
-      } catch {
+      } catch (err) {
+        const cause = err instanceof EndpointLocateError ? err.cause : err;
+        if (!(cause instanceof StopNotFoundError) && !isClientHafasError(cause)) {
+          lastUpstreamError = cause;
+        }
         continue;
       }
       return preferOwner(ref);
     }
+    if (lastUpstreamError !== undefined) throw lastUpstreamError;
     throw new StopNotFoundError(`EVA number ${eva} is not known to any network`);
   });
 }

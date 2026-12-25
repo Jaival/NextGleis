@@ -38,11 +38,25 @@ const LIVE_ROUTE_STALE_TIME_MS = 45_000;
 // rendered only for a live card. It runs the same search as the Routes screen
 // (same query key): tapping the card finds that list already loaded.
 function LiveRouteCard(props: Omit<Props, 'live'>) {
-  const { fromEva, toEva } = props.favorite;
+  const { fromEva, toEva, fromLat, fromLon, toLat, toLon } = props.favorite;
   const regionalOnly = useSettingsStore((s) => s.deutschlandticket);
   const isFocused = useIsFocused();
+  const fromCoords =
+    fromLat !== undefined && fromLon !== undefined
+      ? { latitude: fromLat, longitude: fromLon }
+      : undefined;
+  const toCoords =
+    toLat !== undefined && toLon !== undefined ? { latitude: toLat, longitude: toLon } : undefined;
   const { journeys } = useJourneys(
-    { fromId: fromEva, toId: toEva, when: null, arrival: false, regionalOnly },
+    {
+      fromId: fromEva,
+      toId: toEva,
+      fromCoords,
+      toCoords,
+      when: null,
+      arrival: false,
+      regionalOnly,
+    },
     isFocused,
     { staleTime: LIVE_ROUTE_STALE_TIME_MS },
   );

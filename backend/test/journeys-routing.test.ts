@@ -1149,4 +1149,55 @@ describe('GET /api/journeys circuit-breaker & hedged cross-network routing', () 
     assert.equal(vbbStopCalls, 2);
     assert.equal(insaJourneysCalls, 1);
   });
+
+  it('returns 504 (not 404) when all EVA lookup networks time out, and 404 when none know the EVA', async () => {
+    setUpstream({
+      clientFor: stubHafas({
+        vbn: {
+          stop: async () => {
+            throw new UpstreamTimeoutError(3_000);
+          },
+        },
+        insa: {
+          stop: async () => {
+            throw new UpstreamTimeoutError(3_000);
+          },
+        },
+        nahsh: {
+          stop: async () => {
+            throw new UpstreamTimeoutError(3_000);
+          },
+        },
+      }),
+    });
+
+    const outage = createMockRes();
+    await journeysHandler(
+      createMockReq({ query: { from: '8000105', to: 'rmv:3000010' } }),
+      outage.res,
+    );
+    assert.equal(outage.statusCode, 504);
+
+    clearCache();
+    resetUpstream();
+
+    const notFound = Object.assign(new Error('Station not found'), {
+      isHafasError: true,
+      code: 'NOT_FOUND',
+    });
+    setUpstream({
+      clientFor: stubHafas({
+        vbn: { stop: async () => Promise.reject(notFound) },
+        insa: { stop: async () => Promise.reject(notFound) },
+        nahsh: { stop: async () => Promise.reject(notFound) },
+      }),
+    });
+
+    const missing = createMockRes();
+    await journeysHandler(
+      createMockReq({ query: { from: '8000105', to: 'rmv:3000010' } }),
+      missing.res,
+    );
+    assert.equal(missing.statusCode, 404);
+  });
 });

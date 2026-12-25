@@ -226,7 +226,3 @@ export async function searchStopsDetailed(query: string): Promise<StopSearchOutc
     partial,
   };
 }
-
-export async function searchStops(query: string): Promise<StationSearchResult[]> {
-  return (await searchStopsDetailed(query)).results;
-}

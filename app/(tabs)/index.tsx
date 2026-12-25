@@ -103,6 +103,12 @@ export default function HomeScreen() {
         fromName: route.fromName,
         toEva: route.toEva,
         toName: route.toName,
+        ...(route.fromLat !== undefined && route.fromLon !== undefined
+          ? { fromLat: String(route.fromLat), fromLon: String(route.fromLon) }
+          : {}),
+        ...(route.toLat !== undefined && route.toLon !== undefined
+          ? { toLat: String(route.toLat), toLon: String(route.toLon) }
+          : {}),
         // The timestamp makes reopening the same saved route count as a new
         // request, so it replaces edits made on the Routes screen.
         opened: String(Date.now()),
