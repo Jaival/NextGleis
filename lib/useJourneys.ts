@@ -21,6 +21,7 @@ export type JourneySearch = {
 export function useJourneys(
   { fromId, toId, when, arrival, regionalOnly }: JourneySearch,
   subscribed: boolean,
+  options?: { staleTime?: number },
 ) {
   const query = useInfiniteQuery({
     queryKey: ['journeys', fromId, toId, arrival, when?.toISOString() ?? 'now', regionalOnly],
@@ -34,6 +35,7 @@ export function useJourneys(
     // Connections shift with realtime delays; a minute is fresh enough while
     // one is on screen.
     refetchInterval: 60_000,
+    ...(options?.staleTime !== undefined ? { staleTime: options.staleTime } : {}),
   });
 
   // Neighbouring pages can repeat a connection where they meet. In

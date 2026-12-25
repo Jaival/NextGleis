@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { ApiError } from './apiError';
 import type {
   ArrivalRow,
   DepartureRow,
@@ -38,16 +39,6 @@ const REQUEST_TIMEOUT_MS = 10_000;
 // and long cross-country routing is slow upstream (see
 // backend/lib/hafas/journeys.ts), so it gets far longer.
 const JOURNEYS_TIMEOUT_MS = 30_000;
-
-class ApiError extends Error {
-  status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-  }
-}
 
 // React Native polyfills AbortSignal with the `abort-controller` package, which
 // implements neither the static `AbortSignal.timeout()` nor `AbortSignal.any()`

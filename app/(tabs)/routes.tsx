@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,9 +23,12 @@ import { SignHeader } from '@/components/SignHeader';
 import { StationSearchResults } from '@/components/StationSearchResults';
 import { TripTimeSheet, type TripTime } from '@/components/TripTimeSheet';
 import { routeId, useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
+import { useFavoritesStore } from '@/lib/favoritesStore';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
 import { findNearestStop, LocationUnavailableError } from '@/lib/location';
+import { filterRecentExcludingFavorites } from '@/lib/recentStops';
+import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { formatClock, formatDay } from '@/lib/time';
@@ -34,7 +37,14 @@ import { useNearbyStops } from '@/lib/useNearbyStops';
 import { useNow } from '@/lib/useNow';
 import { useStationSearch } from '@/lib/useStationSearch';
 import { useTheme } from '@/lib/useTheme';
-import type { Journey, Language, NearbyStop, StationSearchResult } from '@/types';
+import type {
+  FavoriteStation,
+  Journey,
+  Language,
+  NearbyStop,
+  RecentStop,
+  StationSearchResult,
+} from '@/types';
 
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createStyles>;
@@ -127,6 +137,18 @@ export default function RoutesScreen() {
   const addFavoriteRoute = useFavoriteRoutesStore((s) => s.addFavoriteRoute);
   const removeFavoriteRoute = useFavoriteRoutesStore((s) => s.removeFavoriteRoute);
 
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const favoriteStops = useMemo(
+    () => [...favorites].sort((a, b) => a.order - b.order),
+    [favorites],
+  );
+  const recentStops = useRecentStopsStore((s) => s.recentStops);
+  const addRecentStop = useRecentStopsStore((s) => s.addRecentStop);
+  const recentShortcuts = useMemo(
+    () => filterRecentExcludingFavorites(recentStops, favoriteStops),
+    [recentStops, favoriteStops],
+  );
+
   const toggleSaved = () => {
     if (!from || !to) return;
     tap.light();
@@ -154,7 +176,20 @@ export default function RoutesScreen() {
     stopEditing();
   };
 
-  const pick = (station: StationSearchResult) => setEnd({ id: station.evaNo, name: station.name });
+  const pick = (station: StationSearchResult) => {
+    void addRecentStop({
+      evaNo: station.evaNo,
+      name: station.name,
+      ...(station.network ? { network: station.network } : {}),
+    });
+    setEnd({ id: station.evaNo, name: station.name });
+  };
+
+  const pickShortcut = (stop: RecentStop) => {
+    tap.light();
+    void addRecentStop(stop);
+    setEnd({ id: stop.evaNo, name: stop.name });
+  };
 
   const swap = () => {
     tap.light();
@@ -294,13 +329,28 @@ export default function RoutesScreen() {
           {nearby.locationEnabled && search.tooShort ? (
             <CurrentLocationRow onLocated={setEnd} styles={styles} colors={colors} />
           ) : null}
-          <StationSearchResults
-            search={search}
-            onSelect={pick}
-            idleTitle={editing === 'from' ? t('routes.chooseStart') : t('routes.chooseDestination')}
-            idleMessage={t('routes.idleMessage')}
-            itemLabel={(station) => t('routes.chooseAs', station.name, endLabels(editing, t).role)}
-          />
+          {search.tooShort && (favoriteStops.length > 0 || recentShortcuts.length > 0) ? (
+            <StopPickerShortcuts
+              favorites={favoriteStops}
+              recent={recentShortcuts}
+              role={endLabels(editing, t).role}
+              onSelect={pickShortcut}
+              styles={styles}
+              colors={colors}
+            />
+          ) : (
+            <StationSearchResults
+              search={search}
+              onSelect={pick}
+              idleTitle={
+                editing === 'from' ? t('routes.chooseStart') : t('routes.chooseDestination')
+              }
+              idleMessage={t('routes.idleMessage')}
+              itemLabel={(station) =>
+                t('routes.chooseAs', station.name, endLabels(editing, t).role)
+              }
+            />
+          )}
         </View>
       ) : !from || !to ? (
         savedRoutes.length > 0 ? (
@@ -439,6 +489,89 @@ function CurrentLocationRow({
         <Text style={[styles.endTitle, failed && styles.locateError]}>{hint}</Text>
       </View>
     </Pressable>
+  );
+}
+
+function StopPickerShortcuts({
+  favorites,
+  recent,
+  role,
+  onSelect,
+  styles,
+  colors,
+}: {
+  favorites: readonly FavoriteStation[];
+  recent: readonly RecentStop[];
+  role: string;
+  onSelect: (stop: RecentStop) => void;
+  styles: Styles;
+  colors: Colors;
+}) {
+  const t = useT();
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.shortcuts}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
+      {favorites.length > 0 ? (
+        <View style={styles.shortcutSection}>
+          <Text accessibilityRole="header" style={styles.savedTitle}>
+            {t('routes.favoriteStops')}
+          </Text>
+          <View style={styles.shortcutCard}>
+            {favorites.map((station, index) => (
+              <Fragment key={station.evaNo}>
+                {index > 0 ? <View style={styles.divider} /> : null}
+                <Pressable
+                  onPress={() => onSelect({ evaNo: station.evaNo, name: station.name })}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('routes.chooseAs', station.name, role)}
+                  style={({ pressed }) => [styles.shortcutRow, pressed && styles.endRowPressed]}
+                >
+                  <Ionicons name="star" size={16} color={colors.primary} />
+                  <Text style={[styles.endName, styles.fill]} numberOfLines={1}>
+                    {station.name}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+                </Pressable>
+              </Fragment>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {recent.length > 0 ? (
+        <View style={styles.shortcutSection}>
+          <Text accessibilityRole="header" style={styles.savedTitle}>
+            {t('routes.recentStops')}
+          </Text>
+          <View style={styles.shortcutCard}>
+            {recent.map((stop, index) => (
+              <Fragment key={stop.evaNo}>
+                {index > 0 ? <View style={styles.divider} /> : null}
+                <Pressable
+                  onPress={() => onSelect(stop)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('routes.chooseAs', stop.name, role)}
+                  style={({ pressed }) => [styles.shortcutRow, pressed && styles.endRowPressed]}
+                >
+                  <Ionicons name="time-outline" size={16} color={colors.mutedForeground} />
+                  <View style={styles.fill}>
+                    <Text style={styles.endName} numberOfLines={1}>
+                      {stop.name}
+                    </Text>
+                    {stop.network ? <Text style={styles.endTitle}>{stop.network}</Text> : null}
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+                </Pressable>
+              </Fragment>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </ScrollView>
   );
 }
 
@@ -713,6 +846,28 @@ function createStyles({ colors, type, radii }: Theme) {
     },
     locateTitle: { ...type.subheadMedium, color: colors.foreground },
     locateError: { color: colors.cancelled },
+    shortcuts: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xxl,
+      gap: spacing.lg,
+    },
+    shortcutSection: { gap: spacing.xs },
+    shortcutCard: {
+      backgroundColor: colors.card,
+      borderRadius: radii.lg,
+      borderCurve: 'continuous',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      overflow: 'hidden',
+    },
+    shortcutRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.md,
+    },
     optionsRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',

@@ -185,6 +185,8 @@ export const en = {
   'routes.chooseAs': (name: string, role: string) => `Choose ${name} as ${role}`,
   'routes.endLabel': (title: string, name: string) => `${title} ${name}. Tap to change.`,
   'routes.chooseEnd': (role: string) => `Choose ${role}`,
+  'routes.favoriteStops': 'Favorite stops',
+  'routes.recentStops': 'Recent stops',
   'routes.saved': 'Saved routes',
   'routes.planTitle': 'Plan a trip',
   'routes.planMessage':

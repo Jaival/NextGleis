@@ -14,6 +14,7 @@ import { useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { useFavoritesStore } from '@/lib/favoritesStore';
 import { useT } from '@/lib/i18n';
 import { duration, easing } from '@/lib/motion';
+import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { moveItem } from '@/lib/reorder';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme } from '@/lib/theme';
@@ -53,6 +54,7 @@ export default function HomeScreen() {
   const favoriteRoutes = useFavoriteRoutesStore((s) => s.favoriteRoutes);
   const removeFavoriteRoute = useFavoriteRoutesStore((s) => s.removeFavoriteRoute);
   const reorderFavoriteRoutes = useFavoriteRoutesStore((s) => s.reorderFavoriteRoutes);
+  const addRecentStop = useRecentStopsStore((s) => s.addRecentStop);
 
   // Typing in the search field swaps the favourites for matching stops; a
   // stop's board is one tap from there, so it needs no tab of its own.
@@ -149,7 +151,14 @@ export default function HomeScreen() {
       {searching ? (
         <StationSearchResults
           search={search}
-          onSelect={(station) => openBoard(station.evaNo, station.name)}
+          onSelect={(station) => {
+            void addRecentStop({
+              evaNo: station.evaNo,
+              name: station.name,
+              ...(station.network ? { network: station.network } : {}),
+            });
+            openBoard(station.evaNo, station.name);
+          }}
           idleTitle={t('search.idleTitle')}
           idleMessage={t('search.idleMessage')}
         />

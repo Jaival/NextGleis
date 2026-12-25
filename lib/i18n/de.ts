@@ -193,6 +193,8 @@ export const de: Messages = {
   'routes.chooseAs': (name, role) => `${name} als ${role} wählen`,
   'routes.endLabel': (title, name) => `${title} ${name}. Zum Ändern tippen.`,
   'routes.chooseEnd': (role) => `${role} wählen`,
+  'routes.favoriteStops': 'Favorisierte Haltestellen',
+  'routes.recentStops': 'Zuletzt gewählt',
   'routes.saved': 'Gespeicherte Routen',
   'routes.planTitle': 'Fahrt planen',
   'routes.planMessage':

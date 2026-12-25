@@ -30,6 +30,10 @@ export function FavoriteRouteCard({ live, ...props }: Props) {
   return live ? <LiveRouteCard {...props} /> : <RouteCardView {...props} next={undefined} />;
 }
 
+// Aligned with the backend's 60 s journeys cache so switching tabs doesn't
+// burst duplicate route requests from every live card on Home.
+const LIVE_ROUTE_STALE_TIME_MS = 45_000;
+
 // Hooks cannot be conditional, so the search lives in its own component that is
 // rendered only for a live card. It runs the same search as the Routes screen
 // (same query key): tapping the card finds that list already loaded.
@@ -40,6 +44,7 @@ function LiveRouteCard(props: Omit<Props, 'live'>) {
   const { journeys } = useJourneys(
     { fromId: fromEva, toId: toEva, when: null, arrival: false, regionalOnly },
     isFocused,
+    { staleTime: LIVE_ROUTE_STALE_TIME_MS },
   );
   // While loading, offline, on error or with nothing to catch there is no next
   // connection, and the card looks like a card that is not live.

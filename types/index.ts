@@ -95,6 +95,12 @@ export type NearbyStop = StationSearchResult & {
   distance: number; // metres from the user's position
 };
 
+export type RecentStop = {
+  evaNo: string;
+  name: string;
+  network?: string;
+};
+
 export type JourneyLeg = {
   walking: boolean;
   origin: string;
