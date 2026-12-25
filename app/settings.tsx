@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { useMemo, type ComponentProps, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChangeTimeControl } from '@/components/ChangeTimeControl';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { PRIVACY_POLICY_URL } from '@/lib/api';
@@ -259,6 +260,13 @@ export default function SettingsScreen() {
               trackColor={{ false: colors.input, true: colors.primary }}
               thumbColor={deutschlandticket ? colors.card : colors.mutedForeground}
             />
+          </View>
+        </Card>
+
+        <Card icon="swap-horizontal" title={t('routes.changeTime')} styles={styles} colors={colors}>
+          <View style={styles.cardBody}>
+            <Text style={styles.paragraph}>{t('routes.changeTimeText')}</Text>
+            <ChangeTimeControl />
           </View>
         </Card>
 

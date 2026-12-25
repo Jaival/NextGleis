@@ -14,6 +14,8 @@ import {
   Text,
   View,
 } from 'react-native';
+import { BottomSheet } from '@/components/BottomSheet';
+import { ChangeTimeControl } from '@/components/ChangeTimeControl';
 import { EmptyState } from '@/components/EmptyState';
 import { JourneyCard } from '@/components/JourneyCard';
 import { LoadMoreButton } from '@/components/LoadMoreButton';
@@ -43,6 +45,7 @@ import type {
   FavoriteStation,
   Journey,
   Language,
+  MinChange,
   NearbyStop,
   RecentStop,
   StationSearchResult,
@@ -128,7 +131,9 @@ export default function RoutesScreen() {
   const search = useStationSearch(input, editing !== null);
   const [tripTime, setTripTime] = useState<TripTime>(LEAVE_NOW);
   const [pickingTime, setPickingTime] = useState(false);
+  const [pickingChange, setPickingChange] = useState(false);
   const deutschlandticket = useSettingsStore((s) => s.deutschlandticket);
+  const minChange = useSettingsStore((s) => s.minChange);
 
   // A saved route opened from Home arrives as params and replaces whatever
   // was on screen. Applied during render (rather than in an effect) so the
@@ -332,26 +337,34 @@ export default function RoutesScreen() {
         </View>
       </SignHeader>
 
-      {(CAN_PICK_TIME || deutschlandticket) && !editing ? (
+      {!editing ? (
         <View style={styles.optionsRow}>
           {CAN_PICK_TIME ? (
-            <Pressable
-              onPress={() => setPickingTime(true)}
-              accessibilityRole="button"
+            <OptionButton
+              icon="time-outline"
+              label={tripTimeLabel(tripTime, language, t)}
               accessibilityLabel={t('routes.timeLabel', tripTimeLabel(tripTime, language, t))}
-              style={({ pressed }) => [styles.timeButton, pressed && styles.timeButtonPressed]}
-            >
-              <Ionicons
-                name="time-outline"
-                size={16}
-                color={tripTime.when ? colors.primary : colors.mutedForeground}
-              />
-              <Text style={[styles.timeText, tripTime.when !== null && styles.timeTextSet]}>
-                {tripTimeLabel(tripTime, language, t)}
-              </Text>
-              <Ionicons name="chevron-down" size={14} color={colors.mutedForeground} />
-            </Pressable>
+              isSet={tripTime.when !== null}
+              onPress={() => setPickingTime(true)}
+              styles={styles}
+              colors={colors}
+            />
           ) : null}
+          <OptionButton
+            icon="swap-horizontal"
+            label={
+              minChange === 0 ? t('routes.changeAnyTime') : t('routes.changeAtLeast', minChange)
+            }
+            accessibilityLabel={
+              minChange === 0
+                ? t('routes.changeAnyTime')
+                : t('routes.changeAtLeastLabel', minChange)
+            }
+            isSet={minChange !== 0}
+            onPress={() => setPickingChange(true)}
+            styles={styles}
+            colors={colors}
+          />
           {deutschlandticket ? (
             <View
               style={styles.ticketPill}
@@ -474,6 +487,7 @@ export default function RoutesScreen() {
           to={to}
           time={tripTime}
           regionalOnly={deutschlandticket}
+          minChange={minChange}
           styles={styles}
           colors={colors}
         />
@@ -487,7 +501,50 @@ export default function RoutesScreen() {
           onClose={() => setPickingTime(false)}
         />
       ) : null}
+      <BottomSheet
+        visible={pickingChange}
+        title={t('routes.changeTime')}
+        onClose={() => setPickingChange(false)}
+      >
+        <Text style={styles.sheetText}>{t('routes.changeTimeText')}</Text>
+        <ChangeTimeControl />
+      </BottomSheet>
     </ScreenContainer>
+  );
+}
+
+// A search option next to the two ends: shows its value, opens its sheet.
+function OptionButton({
+  icon,
+  label,
+  accessibilityLabel,
+  isSet,
+  onPress,
+  styles,
+  colors,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  accessibilityLabel: string;
+  // Differs from the default, so it stands out.
+  isSet: boolean;
+  onPress: () => void;
+  styles: Styles;
+  colors: Colors;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      // Small on screen, a full-size target for the finger.
+      hitSlop={{ top: 8, bottom: 8 }}
+      style={({ pressed }) => [styles.optionButton, pressed && styles.optionButtonPressed]}
+    >
+      <Ionicons name={icon} size={16} color={isSet ? colors.primary : colors.mutedForeground} />
+      <Text style={[styles.optionText, isSet && styles.optionTextSet]}>{label}</Text>
+      <Ionicons name="chevron-down" size={14} color={colors.mutedForeground} />
+    </Pressable>
   );
 }
 
@@ -700,6 +757,7 @@ function JourneyList({
   to,
   time,
   regionalOnly,
+  minChange,
   styles,
   colors,
 }: {
@@ -707,6 +765,7 @@ function JourneyList({
   to: Stop;
   time: TripTime;
   regionalOnly: boolean;
+  minChange: MinChange;
   styles: Styles;
   colors: Colors;
 }) {
@@ -728,6 +787,7 @@ function JourneyList({
       when: time.when,
       arrival: time.arrival,
       regionalOnly,
+      minChange,
       fromCoords,
       toCoords,
     },
@@ -764,10 +824,11 @@ function JourneyList({
           ...(time.when ? { when: time.when.toISOString() } : {}),
           ...(time.arrival ? { arrival: '1' } : {}),
           ...(regionalOnly ? { regional: '1' } : {}),
+          ...(minChange ? { change: String(minChange) } : {}),
         },
       });
     },
-    [from, to, time, regionalOnly],
+    [from, to, time, regionalOnly, minChange],
   );
 
   const hasJourneys = journeys.length > 0;
@@ -849,7 +910,13 @@ function JourneyList({
             fill
             icon="git-network-outline"
             title={t('routes.emptyTitle')}
-            message={time.when ? t('routes.emptyMessageAt') : t('routes.emptyMessage')}
+            message={
+              minChange
+                ? t('routes.emptyMessageChange', minChange)
+                : time.when
+                  ? t('routes.emptyMessageAt')
+                  : t('routes.emptyMessage')
+            }
           />
         )
       }
@@ -973,7 +1040,7 @@ function createStyles({ skin, colors, type, radii }: Theme) {
       borderColor: colors.input,
     },
     ticketText: { ...type.footnoteMedium, color: colors.mutedForeground },
-    timeButton: {
+    optionButton: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
@@ -982,9 +1049,10 @@ function createStyles({ skin, colors, type, radii }: Theme) {
       borderRadius: radii.pill,
       backgroundColor: colors.muted,
     },
-    timeButtonPressed: { backgroundColor: colors.border },
-    timeText: { ...type.footnoteMedium, color: colors.mutedForeground },
-    timeTextSet: { color: colors.primary },
+    optionButtonPressed: { backgroundColor: colors.border },
+    optionText: { ...type.footnoteMedium, color: colors.mutedForeground },
+    optionTextSet: { color: colors.primary },
+    sheetText: { ...type.body, color: colors.mutedForeground },
     saved: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
     savedTitle: {
       ...type.overline,

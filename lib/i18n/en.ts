@@ -234,6 +234,15 @@ export const en = {
   'routes.today': 'today',
   'routes.tomorrow': 'tomorrow',
   'routes.timeLabel': (current: string) => `${current}. Tap to change the time.`,
+  'routes.changeTime': 'Time to change trains',
+  'routes.changeTimeText':
+    'Shows only connections that give you at least this much time at every change.',
+  'routes.changeAny': 'Any',
+  'routes.changeAnyTime': 'Any change time',
+  'routes.changeAtLeast': (minutes: number) => `${minutes}+ min to change`,
+  'routes.changeAtLeastLabel': (minutes: number) => `At least ${minutes} minutes to change trains`,
+  'routes.emptyMessageChange': (minutes: number) =>
+    `Nothing gives you ${minutes} minutes at every change. Try a shorter change time.`,
   'routes.currentLocation': 'Current location',
   'routes.currentLocationHint': 'Use the stop nearest to you',
   'routes.locating': 'Finding the nearest stop…',

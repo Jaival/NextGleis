@@ -55,6 +55,17 @@ describe('journeysPath', () => {
     assert.equal(pagedUrl.searchParams.get('toLon'), '8.6638');
   });
 
+  it('sends a minimum change time with every page, and nothing without one', () => {
+    for (const query of [{ arrival: false }, { later: 'rmv:L|1' }]) {
+      const path = journeysPath('rmv:3000010', 'vbn:8000050', query, false, { minChange: 10 });
+      assert.equal(new URL(`https://example.test${path}`).searchParams.get('minChange'), '10');
+    }
+    const any = journeysPath('rmv:3000010', 'vbn:8000050', { arrival: false }, false, {
+      minChange: 0,
+    });
+    assert.equal(new URL(`https://example.test${any}`).searchParams.get('minChange'), null);
+  });
+
   it('omits non-finite or out-of-range coordinates instead of emitting invalid query params', () => {
     const path = journeysPath('rmv:3000010', 'vbn:8000050', { arrival: false }, false, {
       fromCoords: { latitude: Number.NaN, longitude: 8.6638 },

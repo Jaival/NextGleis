@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { getJourneys, type JourneyQuery, type StopCoords } from './api';
 import { needsLongDistanceTicket } from './product';
-import type { Journey } from '@/types';
+import type { Journey, MinChange } from '@/types';
 
 // One search for connections. `when` null means "from now".
 export type JourneySearch = {
@@ -12,6 +12,7 @@ export type JourneySearch = {
   arrival: boolean;
   // Leave out trains the Deutschlandticket doesn't cover.
   regionalOnly: boolean;
+  minChange: MinChange;
   fromCoords?: StopCoords;
   toCoords?: StopCoords;
 };
@@ -21,14 +22,26 @@ export type JourneySearch = {
 // the same cache entry, so opening a connection shows it at once and keeps it
 // up to date. `subscribed` false stops the polling for a screen out of view.
 export function useJourneys(
-  { fromId, toId, when, arrival, regionalOnly, fromCoords, toCoords }: JourneySearch,
+  { fromId, toId, when, arrival, regionalOnly, minChange, fromCoords, toCoords }: JourneySearch,
   subscribed: boolean,
   options?: { staleTime?: number },
 ) {
   const query = useInfiniteQuery({
-    queryKey: ['journeys', fromId, toId, arrival, when?.toISOString() ?? 'now', regionalOnly],
+    queryKey: [
+      'journeys',
+      fromId,
+      toId,
+      arrival,
+      when?.toISOString() ?? 'now',
+      regionalOnly,
+      minChange,
+    ],
     queryFn: ({ pageParam, signal }) =>
-      getJourneys(fromId, toId, pageParam, regionalOnly, signal, { fromCoords, toCoords }),
+      getJourneys(fromId, toId, pageParam, regionalOnly, signal, {
+        minChange,
+        fromCoords,
+        toCoords,
+      }),
     initialPageParam: (when ? { when, arrival } : { arrival: false }) as JourneyQuery,
     getPreviousPageParam: (first): JourneyQuery | undefined =>
       first.earlierRef ? { earlier: first.earlierRef } : undefined,

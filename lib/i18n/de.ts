@@ -241,6 +241,15 @@ export const de: Messages = {
   'routes.today': 'heute',
   'routes.tomorrow': 'morgen',
   'routes.timeLabel': (current) => `${current}. Zum Ändern der Zeit tippen.`,
+  'routes.changeTime': 'Umsteigezeit',
+  'routes.changeTimeText':
+    'Zeigt nur Verbindungen, bei denen du bei jedem Umstieg mindestens so viel Zeit hast.',
+  'routes.changeAny': 'Beliebig',
+  'routes.changeAnyTime': 'Beliebige Umsteigezeit',
+  'routes.changeAtLeast': (minutes) => `Umstieg ab ${minutes} Min.`,
+  'routes.changeAtLeastLabel': (minutes) => `Mindestens ${minutes} Minuten zum Umsteigen`,
+  'routes.emptyMessageChange': (minutes) =>
+    `Keine Verbindung lässt dir bei jedem Umstieg ${minutes} Minuten. Wähle eine kürzere Umsteigezeit.`,
   'routes.currentLocation': 'Aktueller Standort',
   'routes.currentLocationHint': 'Die nächste Haltestelle verwenden',
   'routes.locating': 'Nächste Haltestelle wird gesucht …',

@@ -182,6 +182,9 @@ export type FontPair = 'station' | 'road';
 export type Language = 'en' | 'de';
 export type LanguageSetting = 'system' | Language;
 
+// The least time to change trains, in minutes; 0 is no minimum.
+export type MinChange = 0 | 5 | 10 | 15;
+
 export type AppSettings = {
   themeMode: ThemeMode;
   // The look: type rules and corner shape, see lib/theme.ts. The colours and the
@@ -198,6 +201,8 @@ export type AppSettings = {
   // Leave out trains the Deutschlandticket doesn't cover (ICE, IC/EC, …) on
   // boards and routes.
   deutschlandticket: boolean;
+  // Every route search asks for at least this much time at each change.
+  minChange: MinChange;
   // Off hides Nearby on Home and "current location" in Routes, and stops the
   // app from reading the position at all.
   locationEnabled: boolean;

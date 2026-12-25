@@ -42,6 +42,7 @@ const LIVE_ROUTE_STALE_TIME_MS = 45_000;
 function LiveRouteCard(props: Omit<Props, 'live'>) {
   const { fromEva, toEva, fromLat, fromLon, toLat, toLon } = props.favorite;
   const regionalOnly = useSettingsStore((s) => s.deutschlandticket);
+  const minChange = useSettingsStore((s) => s.minChange);
   const isFocused = useIsFocused();
   const fromCoords =
     fromLat !== undefined && fromLon !== undefined
@@ -58,6 +59,7 @@ function LiveRouteCard(props: Omit<Props, 'live'>) {
       when: null,
       arrival: false,
       regionalOnly,
+      minChange,
     },
     isFocused,
     { staleTime: LIVE_ROUTE_STALE_TIME_MS },

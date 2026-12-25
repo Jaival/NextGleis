@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppSettings, FavoriteRoute, FavoriteStation, RecentStop, SavedTrip } from '@/types';
+import { CHANGE_TIMES } from './changeTimes';
 import { COLOR_FAMILIES, COLOR_STRENGTHS, SKINS } from './palettes';
 import { FONT_PAIRS } from './theme';
 import { sanitizeRecentStops } from './recentStops';
@@ -81,6 +82,7 @@ const defaultSettings: AppSettings = {
   language: 'system',
   onboarded: false,
   deutschlandticket: false,
+  minChange: 0,
   locationEnabled: true,
   diagnosticsEnabled: true,
 };
@@ -107,6 +109,7 @@ export async function getSettings(): Promise<AppSettings> {
     colorFamily: known(COLOR_FAMILIES, settings.colorFamily, defaultSettings.colorFamily),
     colorStrength: known(COLOR_STRENGTHS, settings.colorStrength, defaultSettings.colorStrength),
     fontPair: known(FONT_PAIRS, settings.fontPair, defaultSettings.fontPair),
+    minChange: known(CHANGE_TIMES, settings.minChange, defaultSettings.minChange),
   };
 }
 

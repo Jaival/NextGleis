@@ -17,6 +17,7 @@ import { ConnectionMap } from '@/components/netzplan/ConnectionMap';
 import { departureStatus } from '@/lib/delay';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
+import { CHANGE_TIMES } from '@/lib/changeTimes';
 import { currentRideIndex, journeySteps } from '@/lib/journeySteps';
 import { savedTripId } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
@@ -39,7 +40,7 @@ type Styles = ReturnType<typeof createStyles>;
 // connection's id (see SearchedJourney for why), or from Trips with the id of
 // the saved trip.
 export default function JourneyScreen() {
-  const { saved, id, fromId, toId, when, arrival, regional } = useLocalSearchParams<{
+  const { saved, id, fromId, toId, when, arrival, regional, change } = useLocalSearchParams<{
     saved?: string;
     id?: string;
     fromId?: string;
@@ -47,14 +48,22 @@ export default function JourneyScreen() {
     when?: string;
     arrival?: string;
     regional?: string;
+    change?: string;
   }>();
 
   const search = useMemo<JourneySearch | null>(() => {
     if (!fromId || !toId) return null;
     const at = when ? new Date(when) : null;
     if (at && Number.isNaN(at.getTime())) return null;
-    return { fromId, toId, when: at, arrival: arrival === '1', regionalOnly: regional === '1' };
-  }, [fromId, toId, when, arrival, regional]);
+    return {
+      fromId,
+      toId,
+      when: at,
+      arrival: arrival === '1',
+      regionalOnly: regional === '1',
+      minChange: CHANGE_TIMES.find((minutes) => String(minutes) === change) ?? 0,
+    };
+  }, [fromId, toId, when, arrival, regional, change]);
 
   // The trip as it was when this screen opened: removing it from Trips here
   // must leave it on screen, so the rider can put it back.

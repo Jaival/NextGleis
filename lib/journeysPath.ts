@@ -9,6 +9,9 @@ export type JourneyQuery =
   { when?: Date; arrival: boolean } | { earlier: string } | { later: string };
 
 export type JourneysOptions = {
+  // The least time for every change, in minutes. Like `regionalOnly` it has to
+  // be the same for every page of one search.
+  minChange?: number;
   fromCoords?: StopCoords;
   toCoords?: StopCoords;
 };
@@ -36,6 +39,7 @@ export function journeysPath(
     ['paged', '1'],
   ];
   if (regionalOnly) params.push(['regional', '1']);
+  if (options?.minChange) params.push(['minChange', String(options.minChange)]);
   if ('earlier' in query) params.push(['earlier', query.earlier]);
   else if ('later' in query) params.push(['later', query.later]);
   else if (query.when) {
