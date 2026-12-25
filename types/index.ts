@@ -89,6 +89,8 @@ export type StationSearchResult = {
   evaNo: string;
   name: string;
   network?: string; // the transport network the stop came from, e.g. "RMV"
+  latitude?: number;
+  longitude?: number;
 };
 
 export type NearbyStop = StationSearchResult & {
@@ -99,6 +101,8 @@ export type RecentStop = {
   evaNo: string;
   name: string;
   network?: string;
+  latitude?: number;
+  longitude?: number;
 };
 
 export type JourneyLeg = {

@@ -156,6 +156,9 @@ export default function HomeScreen() {
               evaNo: station.evaNo,
               name: station.name,
               ...(station.network ? { network: station.network } : {}),
+              ...(station.latitude !== undefined && station.longitude !== undefined
+                ? { latitude: station.latitude, longitude: station.longitude }
+                : {}),
             });
             openBoard(station.evaNo, station.name);
           }}

@@ -50,7 +50,13 @@ import type {
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createStyles>;
 // `distance` is set only when the stop was picked from the user's location.
-type Stop = { id: string; name: string; distance?: number };
+type Stop = {
+  id: string;
+  name: string;
+  distance?: number;
+  latitude?: number;
+  longitude?: number;
+};
 type LocateState = 'idle' | 'locating' | 'denied' | 'blocked' | 'noStops' | 'error';
 type End = 'from' | 'to';
 
@@ -179,18 +185,29 @@ export default function RoutesScreen() {
   };
 
   const pick = (station: StationSearchResult) => {
+    const coords =
+      station.latitude !== undefined && station.longitude !== undefined
+        ? { latitude: station.latitude, longitude: station.longitude }
+        : {};
     void addRecentStop({
       evaNo: station.evaNo,
       name: station.name,
       ...(station.network ? { network: station.network } : {}),
+      ...coords,
     });
-    setEnd({ id: station.evaNo, name: station.name });
+    setEnd({ id: station.evaNo, name: station.name, ...coords });
   };
 
   const pickShortcut = (stop: RecentStop) => {
     tap.light();
     void addRecentStop(stop);
-    setEnd({ id: stop.evaNo, name: stop.name });
+    setEnd({
+      id: stop.evaNo,
+      name: stop.name,
+      ...(stop.latitude !== undefined && stop.longitude !== undefined
+        ? { latitude: stop.latitude, longitude: stop.longitude }
+        : {}),
+    });
   };
 
   const swap = () => {
@@ -427,7 +444,14 @@ export default function RoutesScreen() {
 }
 
 function nearbyToStop(stop: NearbyStop): Stop {
-  return { id: stop.evaNo, name: stop.name, distance: stop.distance };
+  return {
+    id: stop.evaNo,
+    name: stop.name,
+    distance: stop.distance,
+    ...(stop.latitude !== undefined && stop.longitude !== undefined
+      ? { latitude: stop.latitude, longitude: stop.longitude }
+      : {}),
+  };
 }
 
 // Resolves "where I am" to the closest stop, since routes are planned between
@@ -641,8 +665,24 @@ function JourneyList({
   const t = useT();
   const isFocused = useIsFocused();
   const now = useNow(isFocused);
+  const fromCoords =
+    from.latitude !== undefined && from.longitude !== undefined
+      ? { latitude: from.latitude, longitude: from.longitude }
+      : undefined;
+  const toCoords =
+    to.latitude !== undefined && to.longitude !== undefined
+      ? { latitude: to.latitude, longitude: to.longitude }
+      : undefined;
   const { query, journeys } = useJourneys(
-    { fromId: from.id, toId: to.id, when: time.when, arrival: time.arrival, regionalOnly },
+    {
+      fromId: from.id,
+      toId: to.id,
+      when: time.when,
+      arrival: time.arrival,
+      regionalOnly,
+      fromCoords,
+      toCoords,
+    },
     // The Routes tab stays mounted while another tab or screen is open; don't
     // poll then.
     isFocused,

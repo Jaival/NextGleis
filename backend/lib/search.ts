@@ -2,6 +2,7 @@ import { EFA_NETWORKS, type EfaNetworkId } from './efa/networks.js';
 import { searchEfaNetwork } from './efa/search.js';
 import { metresBetween } from './hafas/geo.js';
 import { NETWORKS, UpstreamTimeoutError, type NetworkId } from './hafas/networks.js';
+import { primeStopCoordinates } from './hafas/resolve.js';
 import {
   resolveHafasCandidates,
   searchHafasNetwork,
@@ -171,5 +172,16 @@ export async function searchStops(query: string): Promise<StationSearchResult[]>
 
   kept.sort((a, b) => a.rank - b.rank);
 
-  return kept.slice(0, MAX_RESULTS).map((c) => ({ evaNo: c.stopId, name: c.name, network: c.sourceLabel }));
+  const results = kept.slice(0, MAX_RESULTS);
+  for (const c of results) {
+    primeStopCoordinates(c.stopId, c.coordinates);
+  }
+
+  return results.map((c) => ({
+    evaNo: c.stopId,
+    name: c.name,
+    network: c.sourceLabel,
+    latitude: c.coordinates.latitude,
+    longitude: c.coordinates.longitude,
+  }));
 }

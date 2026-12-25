@@ -86,8 +86,20 @@ describe('GET /api/stations', () => {
 
     assert.equal(first.statusCode, 200);
     assert.deepEqual(first.body, [
-      { evaNo: 'vvs:de:08111:6118', name: 'Alexanderplatz Stuttgart', network: 'VVS' },
-      { evaNo: 'vbb:900100003', name: 'S+U Alexanderplatz', network: 'VBB' },
+      {
+        evaNo: 'vvs:de:08111:6118',
+        name: 'Alexanderplatz Stuttgart',
+        network: 'VVS',
+        latitude: 48.784,
+        longitude: 9.1816,
+      },
+      {
+        evaNo: 'vbb:900100003',
+        name: 'S+U Alexanderplatz',
+        network: 'VBB',
+        latitude: 52.5215,
+        longitude: 13.4113,
+      },
     ]);
     assert.equal(first.header('Vercel-CDN-Cache-Control'), 'max-age=300, stale-while-revalidate=3600');
     assert.equal(first.header('Server-Timing'), 'total;dur=15');
@@ -178,7 +190,14 @@ describe('GET /api/nearby', () => {
 
     assert.equal(mock.statusCode, 200);
     assert.deepEqual(mock.body, [
-      { evaNo: 'vbb:900100003', name: 'S+U Alexanderplatz', network: 'VBB', distance: 120 },
+      {
+        evaNo: 'vbb:900100003',
+        name: 'S+U Alexanderplatz',
+        network: 'VBB',
+        distance: 120,
+        latitude: 52.5215,
+        longitude: 13.4113,
+      },
     ]);
     assert.equal(mock.header('Vercel-CDN-Cache-Control'), 'max-age=3600, stale-while-revalidate=86400');
     assert.equal(mock.header('Server-Timing'), 'total;dur=20');

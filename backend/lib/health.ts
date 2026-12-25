@@ -21,6 +21,7 @@ export type NetworkCallPermit = {
   recordSuccess(): void;
   recordFailure(err?: unknown): void;
   recordTimeout(): void;
+  cancel(): void;
 };
 
 export function isNetworkAvailable(id: AnyNetworkId): boolean {
@@ -62,6 +63,14 @@ export function beginNetworkCall(id: AnyNetworkId): NetworkCallPermit | null {
       if (settled || callGeneration !== generation) return;
       settled = true;
       recordFailureInternal(id, isProbe, true);
+    },
+    cancel() {
+      if (settled || callGeneration !== generation) return;
+      settled = true;
+      if (isProbe) {
+        const current = circuits.get(id);
+        if (current) current.probeInFlight = false;
+      }
     },
   };
 }

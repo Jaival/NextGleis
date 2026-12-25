@@ -34,6 +34,24 @@ describe('recordRecentStop', () => {
     assert.deepEqual(next, [stop(1, 'RMV'), stop(2, 'VBB')]);
   });
 
+  it('stores coordinates and preserves existing coordinates when re-picked without them', () => {
+    const withCoords: RecentStop = {
+      evaNo: 'vvs:de:08111:6118',
+      name: 'Stuttgart Hbf',
+      network: 'VVS',
+      latitude: 48.784,
+      longitude: 9.1816,
+    };
+    const afterAdd = recordRecentStop([], withCoords);
+    assert.deepEqual(afterAdd, [withCoords]);
+
+    const afterRepick = recordRecentStop(afterAdd, {
+      evaNo: 'vvs:de:08111:6118',
+      name: 'Stuttgart Hbf',
+    });
+    assert.deepEqual(afterRepick, [withCoords]);
+  });
+
   it('caps the list at MAX_RECENT_STOPS and drops the oldest entry', () => {
     let list: RecentStop[] = [];
     for (let i = 1; i <= MAX_RECENT_STOPS + 3; i++) {
@@ -78,6 +96,21 @@ describe('sanitizeRecentStops', () => {
     assert.deepEqual(sanitizeRecentStops(raw, 2), [
       { evaNo: 'rmv:1', name: 'First', network: 'RMV' },
       { evaNo: 'rmv:2', name: 'Second' },
+    ]);
+  });
+
+  it('keeps valid coordinate pairs and drops half-pairs or out-of-range coordinates', () => {
+    const raw = [
+      { evaNo: 'vvs:1', name: 'Valid', latitude: 48.784, longitude: 9.1816 },
+      { evaNo: 'vvs:2', name: 'HalfPair', latitude: 48.784 },
+      { evaNo: 'vvs:3', name: 'OutOfRange', latitude: 95, longitude: 9.1816 },
+      { evaNo: 'vvs:4', name: 'NonFinite', latitude: Number.NaN, longitude: 9.1816 },
+    ];
+    assert.deepEqual(sanitizeRecentStops(raw), [
+      { evaNo: 'vvs:1', name: 'Valid', latitude: 48.784, longitude: 9.1816 },
+      { evaNo: 'vvs:2', name: 'HalfPair' },
+      { evaNo: 'vvs:3', name: 'OutOfRange' },
+      { evaNo: 'vvs:4', name: 'NonFinite' },
     ]);
   });
 });

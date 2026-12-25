@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { now } from './clock.js';
 import { DbApiError } from './dbClient.js';
 import { EfaRequestError } from './efa/request.js';
+import type { Coordinates } from './hafas/geo.js';
 import { UpstreamTimeoutError } from './hafas/networks.js';
 import { StopNotFoundError } from './hafas/resolve.js';
 
@@ -37,6 +38,10 @@ const DEFAULT_PARAM_LIMITS: Record<string, number> = {
   when: 64,
   lat: 32,
   lon: 32,
+  fromLat: 32,
+  fromLon: 32,
+  toLat: 32,
+  toLon: 32,
   id: 512,
   earlier: 512,
   later: 512,
@@ -132,6 +137,31 @@ export function cacheOnCdn(res: ApiResponse, seconds: number, swrSeconds?: numbe
 export function queryParam(req: ApiRequest, name: string): string | undefined {
   const raw = req.query?.[name];
   return (Array.isArray(raw) ? raw[0] : raw)?.trim() || undefined;
+}
+
+// Parses an optional coordinate pair from query params.
+// Returns `undefined` when neither param is provided, `null` when malformed or
+// only half of the pair is present, and valid `Coordinates` otherwise.
+export function parseOptionalCoordinates(
+  req: ApiRequest,
+  latParam = 'lat',
+  lonParam = 'lon',
+): Coordinates | null | undefined {
+  const rawLat = queryParam(req, latParam);
+  const rawLon = queryParam(req, lonParam);
+  if (rawLat === undefined && rawLon === undefined) return undefined;
+  if (rawLat === undefined || rawLon === undefined) return null;
+  const latitude = Number(rawLat);
+  const longitude = Number(rawLon);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  ) {
+    return null;
+  }
+  return { latitude, longitude };
 }
 
 // hafas-client tags the errors it understood (the network answered with an

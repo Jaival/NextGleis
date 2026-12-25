@@ -1,8 +1,14 @@
 import { cached } from '../lib/cache.js';
-import { findJourneys, parsePageRef, type JourneyQuery } from '../lib/hafas/journeys.js';
-import { resolveStopId } from '../lib/hafas/resolve.js';
-import { parseStopId } from '../lib/hafas/stopId.js';
-import { apiHandler, cacheOnCdn, queryParam, type ApiRequest } from '../lib/http.js';
+import type { Coordinates } from '../lib/hafas/geo.js';
+import {
+  findJourneys,
+  parsePageRef,
+  type JourneyEndpoint,
+  type JourneyQuery,
+} from '../lib/hafas/journeys.js';
+import { resolveEva } from '../lib/hafas/resolve.js';
+import { apiHandler, cacheOnCdn, parseOptionalCoordinates, queryParam, type ApiRequest } from '../lib/http.js';
+import { parseStopId, type ParsedStopId } from '../lib/stopId.js';
 
 // A cross-country search can try two networks, each after matching both stops
 // up in it, and a single upstream routing call alone took ~7.6s in testing.
@@ -31,7 +37,17 @@ function readQuery(req: ApiRequest): JourneyQuery | null {
   return { when: instant, arrival };
 }
 
+async function toEndpoint(
+  parsed: ParsedStopId,
+  coordinates: Coordinates | undefined,
+): Promise<JourneyEndpoint> {
+  if (parsed.kind === 'efa') return { kind: 'efa', ref: parsed.ref, coordinates };
+  const ref = parsed.kind === 'eva' ? await resolveEva(parsed.eva) : parsed.ref;
+  return { kind: 'hafas', ref, coordinates };
+}
+
 // GET /api/journeys?from=<stop id>&to=<stop id>
+//   [&fromLat=<lat>&fromLon=<lon>] [&toLat=<lat>&toLon=<lon>]
 //   [&when=<ISO 8601 instant>[&arrival=1]] | [&earlier=<ref>] | [&later=<ref>]
 //   [&regional=1] [&paged=1]
 //
@@ -55,6 +71,12 @@ export default apiHandler(async (req, res) => {
     res.status(400).json({ error: 'Malformed "when" / "arrival" / "earlier" / "later"' });
     return;
   }
+  const fromCoords = parseOptionalCoordinates(req, 'fromLat', 'fromLon');
+  const toCoords = parseOptionalCoordinates(req, 'toLat', 'toLon');
+  if (fromCoords === null || toCoords === null) {
+    res.status(400).json({ error: 'Malformed coordinate parameters' });
+    return;
+  }
 
   const regionalOnly = queryParam(req, 'regional') === '1';
   const key = [
@@ -68,7 +90,10 @@ export default apiHandler(async (req, res) => {
   ].join('|');
 
   const page = await cached(key, 60_000, async () => {
-    const [origin, destination] = await Promise.all([resolveStopId(from), resolveStopId(to)]);
+    const [origin, destination] = await Promise.all([
+      toEndpoint(from, fromCoords),
+      toEndpoint(to, toCoords),
+    ]);
     return findJourneys(origin, destination, query, { regionalOnly });
   });
   cacheOnCdn(res, 60);

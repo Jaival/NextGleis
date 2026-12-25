@@ -1,5 +1,11 @@
 import { Platform } from 'react-native';
 import { ApiError } from './apiError';
+import {
+  journeysPath,
+  type JourneyQuery,
+  type JourneysOptions,
+  type StopCoords,
+} from './journeysPath';
 import type {
   ArrivalRow,
   DepartureRow,
@@ -111,11 +117,6 @@ export function getTrip(id: string, signal?: AbortSignal): Promise<Trip> {
   return request<Trip>(`/api/trip?id=${encodeURIComponent(id)}`, signal);
 }
 
-// A time to leave after (or arrive before), or a step from a page already
-// shown. `when` absent means "from now".
-export type JourneyQuery =
-  { when?: Date; arrival: boolean } | { earlier: string } | { later: string };
-
 // `regionalOnly` leaves out trains the Deutschlandticket doesn't cover; it
 // has to be the same for every page of one search.
 export function getJourneys(
@@ -124,23 +125,14 @@ export function getJourneys(
   query: JourneyQuery,
   regionalOnly: boolean,
   signal?: AbortSignal,
+  options?: JourneysOptions,
 ): Promise<JourneyPage> {
-  const params: [string, string][] = [
-    ['from', from],
-    ['to', to],
-    ['paged', '1'],
-  ];
-  if (regionalOnly) params.push(['regional', '1']);
-  if ('earlier' in query) params.push(['earlier', query.earlier]);
-  else if ('later' in query) params.push(['later', query.later]);
-  else if (query.when) {
-    params.push(['when', query.when.toISOString()]);
-    if (query.arrival) params.push(['arrival', '1']);
-  }
-  // Built by hand rather than with URLSearchParams, which React Native only
-  // partly implements.
-  const search = params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  return request<JourneyPage>(`/api/journeys?${search}`, signal, JOURNEYS_TIMEOUT_MS);
+  return request<JourneyPage>(
+    journeysPath(from, to, query, regionalOnly, options),
+    signal,
+    JOURNEYS_TIMEOUT_MS,
+  );
 }
 
-export { ApiError };
+export { ApiError, journeysPath };
+export type { JourneyQuery, JourneysOptions, StopCoords };

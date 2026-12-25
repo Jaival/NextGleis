@@ -1,13 +1,50 @@
 import type { JourneyPage } from '../../types/index.js';
-import { clientFor, isNetworkId, withoutLongDistance, withTimeout, type NetworkId } from './networks.js';
+import { locateEfa } from '../efa/resolve.js';
+import type { EfaStopRef } from '../efa/stopId.js';
+import { beginNetworkCall, isNetworkAvailable } from '../health.js';
+import type { Coordinates } from './geo.js';
+import {
+  clientFor,
+  isNetworkId,
+  networkById,
+  NETWORKS,
+  UpstreamTimeoutError,
+  withoutLongDistance,
+  withTimeout,
+  type NetworkId,
+} from './networks.js';
 import { toJourney } from './normalize.js';
-import { findInNetwork } from './resolve.js';
+import { findEfaInNetwork, findInNetwork, StopNotFoundError } from './resolve.js';
 import type { StopRef } from './stopId.js';
 
 const JOURNEY_RESULTS = 5;
 // Long cross-country searches are slow upstream: RMV took ~7.6s for
 // Frankfurt → Kiel.
 const JOURNEYS_TIMEOUT_MS = 12_000;
+// If the first cross-network candidate hasn't answered within this window,
+// launch the second candidate in parallel so a stalled upstream never stalls
+// routing for the full 12 s timeout.
+const HEDGE_DELAY_MS = 1_200;
+const MAX_CONCURRENT_HEDGES = 2;
+
+const FALLBACK_NETWORKS: readonly NetworkId[] = NETWORKS.filter((n) => n.fallbackRank !== undefined)
+  .sort((a, b) => (a.fallbackRank ?? 0) - (b.fallbackRank ?? 0))
+  .map((n) => n.id);
+
+export type JourneyEndpoint =
+  | { kind: 'hafas'; ref: StopRef; coordinates?: Coordinates }
+  | { kind: 'efa'; ref: EfaStopRef; coordinates?: Coordinates };
+
+type ResolvedEndpoint =
+  | { kind: 'hafas'; ref: StopRef; coordinates?: Coordinates }
+  | { kind: 'efa'; ref: EfaStopRef; coordinates: Coordinates };
+
+class HedgeAbortedError extends Error {
+  constructor() {
+    super('Hedged routing attempt cancelled');
+    this.name = 'HedgeAbortedError';
+  }
+}
 
 // A page ref only means something to the network that issued it (it's that
 // server's own continuation context), so the network travels with it:
@@ -41,58 +78,316 @@ function timeOptions(query: JourneyQuery) {
   return query.arrival ? { arrival: query.when } : { departure: query.when };
 }
 
+async function ensureEfaCoordinates(endpoint: JourneyEndpoint): Promise<ResolvedEndpoint> {
+  if (endpoint.kind === 'hafas') return endpoint;
+  const coordinates = endpoint.coordinates ?? (await locateEfa(endpoint.ref));
+  return { kind: 'efa', ref: endpoint.ref, coordinates };
+}
+
+function resolveInNetwork(endpoint: ResolvedEndpoint, target: NetworkId): Promise<StopRef> {
+  return endpoint.kind === 'hafas'
+    ? findInNetwork(endpoint.ref, target, endpoint.coordinates)
+    : findEfaInNetwork(endpoint.ref, target, endpoint.coordinates);
+}
+
+function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    promise.catch(() => {});
+    return Promise.reject(
+      signal.reason instanceof Error ? signal.reason : new HedgeAbortedError(),
+    );
+  }
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () =>
+      reject(signal.reason instanceof Error ? signal.reason : new HedgeAbortedError());
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  promise.catch(() => {});
+  return Promise.race([promise, aborted]).finally(() => {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
+  });
+}
+
+type AttemptOutcome =
+  | { kind: 'found'; page: JourneyPage }
+  | { kind: 'empty' }
+  | { kind: 'skip' }
+  | { kind: 'aborted' }
+  | { kind: 'error'; error: unknown };
+
+async function attemptNetwork(
+  network: NetworkId,
+  from: ResolvedEndpoint,
+  to: ResolvedEndpoint,
+  query: JourneyQuery,
+  regionalOnly: boolean,
+  isPage: boolean,
+  signal?: AbortSignal,
+): Promise<AttemptOutcome> {
+  const client = clientFor(network);
+  if (!client.journeys) return { kind: 'skip' };
+
+  const permit = beginNetworkCall(network);
+  if (!permit) {
+    return isPage
+      ? { kind: 'error', error: new UpstreamTimeoutError(JOURNEYS_TIMEOUT_MS) }
+      : { kind: 'skip' };
+  }
+
+  try {
+    const [origin, destination] = await withAbort(
+      Promise.all([resolveInNetwork(from, network), resolveInNetwork(to, network)]),
+      signal,
+    );
+    const result = await withTimeout(
+      client.journeys(origin.id, destination.id, {
+        ...timeOptions(query),
+        ...(regionalOnly ? { products: withoutLongDistance(network) } : {}),
+        results: JOURNEY_RESULTS,
+        stopovers: false,
+        remarks: true,
+        tickets: false,
+        polylines: false,
+      }),
+      JOURNEYS_TIMEOUT_MS,
+      signal,
+    );
+    permit.recordSuccess();
+    const journeys = (result.journeys ?? []).flatMap(
+      (journey, index) => toJourney(journey, index, network) ?? [],
+    );
+    if (journeys.length > 0 || isPage) {
+      return {
+        kind: 'found',
+        page: {
+          journeys,
+          earlierRef: formatPageRef(network, result.earlierRef),
+          laterRef: formatPageRef(network, result.laterRef),
+        },
+      };
+    }
+    return { kind: 'empty' };
+  } catch (err) {
+    if (err instanceof HedgeAbortedError || signal?.aborted) {
+      permit.cancel();
+      return { kind: 'aborted' };
+    }
+    if (err instanceof StopNotFoundError) {
+      // A missing stop does not mean the routing server is down; never trip
+      // the circuit breaker on it.
+      permit.cancel();
+      return { kind: 'error', error: err };
+    }
+    permit.recordFailure(err);
+    return { kind: 'error', error: err };
+  }
+}
+
+function crossNetworkCandidates(from: ResolvedEndpoint, to: ResolvedEndpoint): NetworkId[] {
+  const endpointHafas: NetworkId[] = [];
+  if (from.kind === 'hafas') endpointHafas.push(from.ref.network);
+  if (to.kind === 'hafas' && !endpointHafas.includes(to.ref.network)) {
+    endpointHafas.push(to.ref.network);
+  }
+
+  // Prioritize Germany-wide networks (`fallbackRank`) ahead of local-only
+  // networks (`vbb`, `invg`, `rsag`, ...), keeping endpoint networks first
+  // within the Germany-wide tier so natively known stops need fewer lookups.
+  const endpointFallback = endpointHafas.filter(
+    (id) => networkById(id).fallbackRank !== undefined,
+  );
+  const endpointLocal = endpointHafas.filter(
+    (id) => networkById(id).fallbackRank === undefined,
+  );
+  const otherFallback = FALLBACK_NETWORKS.filter((id) => !endpointFallback.includes(id));
+
+  return [...endpointFallback, ...otherFallback, ...endpointLocal].filter(isNetworkAvailable);
+}
+
+function runHedged(
+  networks: readonly NetworkId[],
+  run: (network: NetworkId, signal: AbortSignal) => Promise<AttemptOutcome>,
+): Promise<JourneyPage> {
+  return new Promise<JourneyPage>((resolve, reject) => {
+    let nextIndex = 0;
+    const inFlight = new Set<AbortController>();
+    let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+    let done = false;
+    let sawEmpty = false;
+    let lastError: unknown;
+
+    const clearHedgeTimer = () => {
+      if (hedgeTimer !== undefined) {
+        clearTimeout(hedgeTimer);
+        hedgeTimer = undefined;
+      }
+    };
+
+    const abortAll = () => {
+      for (const controller of inFlight) controller.abort(new HedgeAbortedError());
+      inFlight.clear();
+    };
+
+    const finishIfExhausted = () => {
+      if (done || inFlight.size > 0 || nextIndex < networks.length) return;
+      done = true;
+      clearHedgeTimer();
+      if (sawEmpty) {
+        resolve({ journeys: [] });
+      } else if (lastError !== undefined) {
+        reject(lastError);
+      } else {
+        resolve({ journeys: [] });
+      }
+    };
+
+    const scheduleHedge = () => {
+      if (
+        done ||
+        hedgeTimer !== undefined ||
+        inFlight.size === 0 ||
+        inFlight.size >= MAX_CONCURRENT_HEDGES ||
+        nextIndex >= networks.length
+      ) {
+        return;
+      }
+      hedgeTimer = setTimeout(() => {
+        hedgeTimer = undefined;
+        launchNext();
+      }, HEDGE_DELAY_MS);
+    };
+
+    const launchNext = () => {
+      while (!done && nextIndex < networks.length) {
+        const network = networks[nextIndex++]!;
+        if (!isNetworkAvailable(network)) continue;
+        if (!clientFor(network).journeys) continue;
+
+        const controller = new AbortController();
+        inFlight.add(controller);
+
+        Promise.resolve()
+          .then(() => run(network, controller.signal))
+          .then(
+            (outcome) => {
+              inFlight.delete(controller);
+              if (done) return;
+              if (outcome.kind === 'found') {
+                done = true;
+                clearHedgeTimer();
+                abortAll();
+                resolve(outcome.page);
+                return;
+              }
+              if (outcome.kind === 'empty') {
+                sawEmpty = true;
+              } else if (outcome.kind === 'error') {
+                lastError = outcome.error;
+              }
+              clearHedgeTimer();
+              if (inFlight.size < MAX_CONCURRENT_HEDGES && nextIndex < networks.length) {
+                launchNext();
+              }
+              finishIfExhausted();
+            },
+            (err: unknown) => {
+              inFlight.delete(controller);
+              if (done) return;
+              lastError = err;
+              clearHedgeTimer();
+              if (inFlight.size < MAX_CONCURRENT_HEDGES && nextIndex < networks.length) {
+                launchNext();
+              }
+              finishIfExhausted();
+            },
+          );
+
+        scheduleHedge();
+        return;
+      }
+
+      finishIfExhausted();
+    };
+
+    launchNext();
+  });
+}
+
 // HAFAS only routes between stops of one network, so both ends are first
-// expressed in the same one. The origin's network goes first and the
-// destination's second: between them they cover trips that leave a network's
-// area and trips that enter it (the Germany-wide rail stations are in all of
-// them, so the far end is nearly always findable). A step to earlier or later
-// connections has to go back to whichever network answered the first page.
+// expressed in the same one. A step to earlier or later connections has to go
+// back to whichever network answered the first page.
 // `regionalOnly` leaves out what the Deutschlandticket doesn't cover. A page
 // step has to repeat it: HAFAS applies the product filter per request, not
 // from the continuation ref.
 export async function findJourneys(
-  from: StopRef,
-  to: StopRef,
+  from: JourneyEndpoint,
+  to: JourneyEndpoint,
   query: JourneyQuery,
   { regionalOnly = false }: { regionalOnly?: boolean } = {},
 ): Promise<JourneyPage> {
-  const page = 'earlier' in query ? query.earlier : 'later' in query ? query.later : null;
-  const networks = page ? [page.network] : [...new Set([from.network, to.network])];
-  let lastError: unknown;
+  const [resolvedFrom, resolvedTo] = await Promise.all([
+    ensureEfaCoordinates(from),
+    ensureEfaCoordinates(to),
+  ]);
 
-  for (const network of networks) {
-    const client = clientFor(network);
-    if (!client.journeys) continue;
-    try {
-      const [origin, destination] = await Promise.all([
-        findInNetwork(from, network),
-        findInNetwork(to, network),
-      ]);
-      const result = await withTimeout(
-        client.journeys(origin.id, destination.id, {
-          ...timeOptions(query),
-          ...(regionalOnly ? { products: withoutLongDistance(network) } : {}),
-          results: JOURNEY_RESULTS,
-          stopovers: false,
-          remarks: true,
-          tickets: false,
-          polylines: false,
-        }),
-        JOURNEYS_TIMEOUT_MS,
-      );
-      const journeys = (result.journeys ?? []).flatMap((journey, index) => toJourney(journey, index, network) ?? []);
-      if (journeys.length > 0 || page) {
-        return {
-          journeys,
-          earlierRef: formatPageRef(network, result.earlierRef),
-          laterRef: formatPageRef(network, result.laterRef),
-        };
-      }
-    } catch (err) {
-      lastError = err;
-    }
+  const page = 'earlier' in query ? query.earlier : 'later' in query ? query.later : null;
+  if (page) {
+    const outcome = await attemptNetwork(
+      page.network,
+      resolvedFrom,
+      resolvedTo,
+      query,
+      regionalOnly,
+      true,
+    );
+    if (outcome.kind === 'found') return outcome.page;
+    if (outcome.kind === 'error') throw outcome.error;
+    return { journeys: [] };
   }
 
-  if (lastError) throw lastError;
-  return { journeys: [] };
+  // Same-network HAFAS trip: prefer the owning network directly without
+  // racing a rail-only fallback against it so local buses/trams are preserved.
+  // If it is circuit-broken, fails, or returns empty, fall back to available
+  // Germany-wide networks with hedging.
+  const sameNetwork =
+    resolvedFrom.kind === 'hafas' &&
+    resolvedTo.kind === 'hafas' &&
+    resolvedFrom.ref.network === resolvedTo.ref.network;
+
+  if (sameNetwork) {
+    const own = resolvedFrom.ref.network;
+    let ownError: unknown;
+    let ownEmpty = false;
+    if (isNetworkAvailable(own)) {
+      const outcome = await attemptNetwork(own, resolvedFrom, resolvedTo, query, regionalOnly, false);
+      if (outcome.kind === 'found') return outcome.page;
+      if (outcome.kind === 'empty') ownEmpty = true;
+      else if (outcome.kind === 'error') ownError = outcome.error;
+    }
+
+    const fallbacks = FALLBACK_NETWORKS.filter((id) => id !== own && isNetworkAvailable(id));
+    if (fallbacks.length > 0) {
+      try {
+        const pageResult = await runHedged(fallbacks, (network, signal) =>
+          attemptNetwork(network, resolvedFrom, resolvedTo, query, regionalOnly, false, signal),
+        );
+        if (pageResult.journeys.length > 0 || ownEmpty) return pageResult;
+      } catch (err) {
+        if (!ownEmpty) throw ownError ?? err;
+      }
+    }
+    if (ownEmpty) return { journeys: [] };
+    if (ownError !== undefined) throw ownError;
+    throw new UpstreamTimeoutError(JOURNEYS_TIMEOUT_MS);
+  }
+
+  const candidates = crossNetworkCandidates(resolvedFrom, resolvedTo);
+  if (candidates.length === 0) {
+    throw new UpstreamTimeoutError(JOURNEYS_TIMEOUT_MS);
+  }
+  return runHedged(candidates, (network, signal) =>
+    attemptNetwork(network, resolvedFrom, resolvedTo, query, regionalOnly, false, signal),
+  );
 }

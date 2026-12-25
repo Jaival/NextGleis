@@ -18,6 +18,21 @@ export function clearCache(): void {
   store.clear();
 }
 
+export function getCached<T>(key: string): Promise<T> | undefined {
+  const currentTime = now();
+  const hit = store.get(key);
+  if (!hit) return undefined;
+  if (hit.expiresAt > currentTime) return hit.value as Promise<T>;
+  store.delete(key);
+  return undefined;
+}
+
+export function primeCache<T>(key: string, ttlMs: number, value: T): void {
+  const currentTime = now();
+  store.set(key, { expiresAt: currentTime + ttlMs, value: Promise.resolve(value) });
+  evict(currentTime);
+}
+
 // Concurrent callers for the same key share one pending promise, so a board
 // that expires under load costs one upstream call, not one per request. A
 // failure is removed again so the next request retries.

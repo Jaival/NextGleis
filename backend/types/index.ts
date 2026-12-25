@@ -79,6 +79,8 @@ export type StationSearchResult = {
   evaNo: string;
   name: string;
   network?: string; // label of the network the stop came from, e.g. "RMV"
+  latitude?: number;
+  longitude?: number;
 };
 
 export type NearbyStop = StationSearchResult & {

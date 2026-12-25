@@ -84,8 +84,20 @@ describe('GET /api/stations resilience', () => {
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, [
-      { evaNo: 'kvv:de:08212:1', name: 'Alexanderplatz Karlsruhe', network: 'KVV' },
-      { evaNo: 'vbb:900100003', name: 'S+U Alexanderplatz', network: 'VBB' },
+      {
+        evaNo: 'kvv:de:08212:1',
+        name: 'Alexanderplatz Karlsruhe',
+        network: 'KVV',
+        latitude: 49.0069,
+        longitude: 8.4037,
+      },
+      {
+        evaNo: 'vbb:900100003',
+        name: 'S+U Alexanderplatz',
+        network: 'VBB',
+        latitude: 52.5215,
+        longitude: 13.4113,
+      },
     ]);
     assert.ok(
       elapsedMs < 1_500,
@@ -267,7 +279,13 @@ describe('GET /api/stations resilience', () => {
     await req1;
     assert.equal(probeRes1.statusCode, 200);
     assert.deepEqual(probeRes1.body, [
-      { evaNo: 'rmv:3000010', name: 'Frankfurt (Main) Hbf', network: 'RMV' },
+      {
+        evaNo: 'rmv:3000010',
+        name: 'Frankfurt (Main) Hbf',
+        network: 'RMV',
+        latitude: 50.1071,
+        longitude: 8.6638,
+      },
     ]);
 
     // Subsequent search calls RMV normally again.
@@ -276,7 +294,13 @@ describe('GET /api/stations resilience', () => {
     await stationsHandler(createMockReq({ query: { query: 'Frankfurt Main' } }), afterRecovery.res);
     assert.equal(rmvCalls, 3);
     assert.deepEqual(afterRecovery.body, [
-      { evaNo: 'rmv:3000010', name: 'Frankfurt (Main) Hbf', network: 'RMV' },
+      {
+        evaNo: 'rmv:3000010',
+        name: 'Frankfurt (Main) Hbf',
+        network: 'RMV',
+        latitude: 50.1071,
+        longitude: 8.6638,
+      },
     ]);
   });
 
@@ -332,7 +356,13 @@ describe('GET /api/stations resilience', () => {
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart' } }), recovered.res);
     assert.equal(vvsCalls, 3);
     assert.deepEqual(recovered.body, [
-      { evaNo: 'vvs:de:08111:6118', name: 'Stuttgart Hbf', network: 'VVS' },
+      {
+        evaNo: 'vvs:de:08111:6118',
+        name: 'Stuttgart Hbf',
+        network: 'VVS',
+        latitude: 48.784,
+        longitude: 9.1816,
+      },
     ]);
   });
 
@@ -382,7 +412,13 @@ describe('GET /api/stations resilience', () => {
     );
     assert.equal(duringStraggler.statusCode, 200);
     assert.deepEqual(duringStraggler.body, [
-      { evaNo: 'insa:8000105', name: 'Frankfurt (Main) Hbf', network: 'INSA' },
+      {
+        evaNo: 'insa:8000105',
+        name: 'Frankfurt (Main) Hbf',
+        network: 'INSA',
+        latitude: 50.1071,
+        longitude: 8.6638,
+      },
     ]);
     assert.equal(rmvCalls, 1);
 
@@ -395,7 +431,13 @@ describe('GET /api/stations resilience', () => {
     );
     assert.equal(duringCooldown.statusCode, 200);
     assert.deepEqual(duringCooldown.body, [
-      { evaNo: 'insa:8000105', name: 'Frankfurt (Main) Hbf', network: 'INSA' },
+      {
+        evaNo: 'insa:8000105',
+        name: 'Frankfurt (Main) Hbf',
+        network: 'INSA',
+        latitude: 50.1071,
+        longitude: 8.6638,
+      },
     ]);
     assert.equal(rmvCalls, 1);
 
@@ -409,7 +451,13 @@ describe('GET /api/stations resilience', () => {
     );
     assert.equal(afterRecovery.statusCode, 200);
     assert.deepEqual(afterRecovery.body, [
-      { evaNo: 'rmv:3000010', name: 'Frankfurt (Main) Hbf', network: 'RMV' },
+      {
+        evaNo: 'rmv:3000010',
+        name: 'Frankfurt (Main) Hbf',
+        network: 'RMV',
+        latitude: 50.1071,
+        longitude: 8.6638,
+      },
     ]);
     assert.equal(rmvCalls, 2);
   });
@@ -467,7 +515,13 @@ describe('GET /api/stations resilience', () => {
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart Hbf' } }), healthy.res);
     assert.equal(healthy.statusCode, 200);
     assert.deepEqual(healthy.body, [
-      { evaNo: 'vvs:de:08111:6118', name: 'Stuttgart Hbf', network: 'VVS' },
+      {
+        evaNo: 'vvs:de:08111:6118',
+        name: 'Stuttgart Hbf',
+        network: 'VVS',
+        latitude: 48.784,
+        longitude: 9.1816,
+      },
     ]);
 
     // VVS times out and trips -> INSA fallback stands in, loose non-match still filtered out.
@@ -476,7 +530,13 @@ describe('GET /api/stations resilience', () => {
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart Hauptbahnhof' } }), tripped.res);
     assert.equal(tripped.statusCode, 200);
     assert.deepEqual(tripped.body, [
-      { evaNo: 'insa:8000096', name: 'Stuttgart Hbf', network: 'INSA' },
+      {
+        evaNo: 'insa:8000096',
+        name: 'Stuttgart Hbf',
+        network: 'INSA',
+        latitude: 48.784,
+        longitude: 9.1816,
+      },
     ]);
 
     // During cooldown, VVS is skipped and INSA continues to serve Stuttgart Hbf.
@@ -486,7 +546,13 @@ describe('GET /api/stations resilience', () => {
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart   Hbf' } }), skipped.res);
     assert.equal(skipped.statusCode, 200);
     assert.deepEqual(skipped.body, [
-      { evaNo: 'insa:8000096', name: 'Stuttgart Hbf', network: 'INSA' },
+      {
+        evaNo: 'insa:8000096',
+        name: 'Stuttgart Hbf',
+        network: 'INSA',
+        latitude: 48.784,
+        longitude: 9.1816,
+      },
     ]);
 
     // After cooldown, VVS recovers and EFA wins over HAFAS again.
@@ -495,7 +561,13 @@ describe('GET /api/stations resilience', () => {
     await stationsHandler(createMockReq({ query: { query: 'stuttgart hbf!' } }), recovered.res);
     assert.equal(recovered.statusCode, 200);
     assert.deepEqual(recovered.body, [
-      { evaNo: 'vvs:de:08111:6118', name: 'Stuttgart Hbf', network: 'VVS' },
+      {
+        evaNo: 'vvs:de:08111:6118',
+        name: 'Stuttgart Hbf',
+        network: 'VVS',
+        latitude: 48.784,
+        longitude: 9.1816,
+      },
     ]);
   });
 
@@ -556,7 +628,13 @@ describe('GET /api/stations resilience', () => {
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body, [
-      { evaNo: 'vbb:900100003', name: 'S+U Alexanderplatz', network: 'VBB' },
+      {
+        evaNo: 'vbb:900100003',
+        name: 'S+U Alexanderplatz',
+        network: 'VBB',
+        latitude: 52.5215,
+        longitude: 13.4113,
+      },
     ]);
     assert.equal(hangingCalls, 10);
     assert.ok(
