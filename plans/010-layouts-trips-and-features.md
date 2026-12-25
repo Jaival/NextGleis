@@ -9,8 +9,8 @@ Each step ships as its own PR and leaves the app usable.
 |------|------|--------|
 | 1 | Saved trips: `GET /api/journey`, bookmark on a connection, Trips tab | DONE, PR #40 |
 | 2 | Tabs Now, Plan, Trips; Settings as an icon | DONE, PR #41 |
-| 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | CODE DONE, in review |
-| 4 | Anzeiger and Netzplan as separate layouts | TODO |
+| 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | DONE, PR #42 |
+| 4 | Anzeiger and Netzplan as separate layouts | DONE, branch `feat/two-layouts` |
 | 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | TODO |
 | 6 | Reminder to leave | TODO |
 
@@ -26,7 +26,10 @@ Each step ships as its own PR and leaves the app usable.
    Bahnsteig did; a stored `bahnsteig` maps to it. The colours are in
    `lib/palettes.ts`, `test/palettes.test.ts` checks the contrast of all 18 sets.
 4. Same data and behaviour, different components for the board, the
-   connection list, the connection and the trips.
+   connection list, the connection and the trips. They live in `components/anzeiger/` and
+   `components/netzplan/`; what both show comes from `components/boardRowInfo.ts`,
+   `journeyInfo.ts` and `journeyStepInfo.ts`. Netzplan's board groups services by line and
+   direction (`lib/boardLines.ts`).
 5. Minimum change time is `transferTime` in hafas-client; check what EFA offers.
    Sharing uses React Native's `Share`, no new package. The floating toolbar is
    `HorizontalFloatingToolbar` from `@expo/ui`, Android only: check the v57 docs, and give

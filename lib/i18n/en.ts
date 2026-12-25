@@ -24,11 +24,19 @@ export const en = {
   'common.distance': (metres: number) =>
     metres < 1000 ? `${metres} m` : `${(metres / 1000).toFixed(1)} km`,
 
-  // Platform tile and countdown
+  // Platform and countdown
   'platform.label': 'Platform',
   'countdown.now': 'now',
-  'countdown.min': 'min',
   'countdown.label': (minutes: number) => `in ${minutes} ${plural(minutes, 'minute', 'minutes')}`,
+  'countdown.short': (minutes: number) => `in ${minutes} min`,
+
+  // Column heads of the Anzeiger tables
+  'column.time': 'Time',
+  'column.line': 'Line',
+  'column.to': 'To',
+  'column.from': 'From',
+  'column.stop': 'Stop',
+  'column.platform': 'Platf.',
 
   // Errors
   'error.title': 'Something went wrong',
@@ -36,6 +44,7 @@ export const en = {
   'error.retry': 'Try again',
 
   // Home
+  'home.whereTo': 'Where to?',
   'home.nextTrip': (day: string) => `Next trip, ${day}`,
   'home.stations': 'Stations',
   'home.routes': 'Routes',
@@ -103,6 +112,8 @@ export const en = {
   'board.modeLabel': 'Departures or arrivals',
   'board.laterDepartures': 'Later departures',
   'board.laterArrivals': 'Later arrivals',
+  'board.showTimes': (line: string, place: string) => `Show every time of ${line} ${place}`,
+  'board.hideTimes': (line: string, place: string) => `Hide the times of ${line} ${place}`,
   'board.chooseDirections': (line: string) => `Choose directions for ${line}`,
   'board.directionsMessage': 'Show departures towards:',
   'board.showAll': 'Show all',
@@ -115,6 +126,7 @@ export const en = {
   'departure.unlabelledLine': 'Unlabelled line',
   'departure.platform': (platform: string) => `Platform ${platform}`,
   'departure.platformShort': (platform: string) => `Pl. ${platform}`,
+  'departure.platformMoved': (planned: string, platform: string) => `Pl. ${planned} → ${platform}`,
   'departure.platformChanged': (platform: string, planned: string) =>
     `platform changed to ${platform}, was ${planned}`,
   'departure.to': (direction: string) => `to ${direction}`,
@@ -145,7 +157,6 @@ export const en = {
   'journey.hasNotices': 'has disruption notices',
   'journey.exit': 'Exit',
   'journey.now': 'Now',
-  'journey.next': 'Then',
   'journey.openHint': 'Shows every change and platform of this connection',
   'journey.title': 'Connection',
   'journey.changeAt': (station: string) => `Change at ${station}`,

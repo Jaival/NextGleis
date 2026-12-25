@@ -106,6 +106,13 @@ export function formatWallDay(wall: string, language: Language, t: Translate): s
   return formatDay(new Date(`${wall.slice(0, 10)}T12:00:00Z`), language, t);
 }
 
+// Always the short date, for a place that says what day it is.
+export function formatWallDate(wall: string, language: Language): string {
+  return SHORT_DATE_FORMATTERS[localeOf(language)].format(
+    new Date(`${wall.slice(0, 10)}T12:00:00Z`),
+  );
+}
+
 // "Now" as the same Berlin wall-clock string the backend sends, so the two
 // compare as plain strings.
 export function berlinNow(): string {

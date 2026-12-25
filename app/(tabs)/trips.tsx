@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import { Fragment, useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
+import { RailCell, RailLine } from '@/components/netzplan/RailCell';
 import { SavedTripCard } from '@/components/SavedTripCard';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SettingsButton } from '@/components/SettingsButton';
@@ -22,6 +23,8 @@ export default function TripsScreen() {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const netzplan = theme.skin === 'netzplan';
+  const ink = { color: colors.foreground };
   const t = useT();
   const language = useLanguage();
   const isFocused = useIsFocused();
@@ -57,13 +60,28 @@ export default function TripsScreen() {
             />
           }
         >
-          {days.map((day) => (
+          {days.map((day, index) => (
             <Fragment key={day.date}>
-              <Text accessibilityRole="header" style={styles.day}>
-                {formatWallDay(day.date, language, t)}
-              </Text>
+              <View style={styles.row}>
+                {/* Netzplan's calendar: the days are stops on one line. */}
+                {netzplan ? (
+                  <RailCell
+                    above={index > 0 ? ink : undefined}
+                    below={ink}
+                    highlight={day.date === now.slice(0, 10)}
+                  />
+                ) : null}
+                <Text accessibilityRole="header" style={styles.day}>
+                  {formatWallDay(day.date, language, t)}
+                </Text>
+              </View>
               {day.trips.map((trip) => (
-                <SavedTripCard key={trip.id} trip={trip} now={now} subscribed={isFocused} />
+                <View key={trip.id} style={styles.row}>
+                  {netzplan ? <RailLine track={ink} /> : null}
+                  <View style={styles.trip}>
+                    <SavedTripCard trip={trip} now={now} subscribed={isFocused} />
+                  </View>
+                </View>
               ))}
             </Fragment>
           ))}
@@ -73,10 +91,33 @@ export default function TripsScreen() {
   );
 }
 
-function createStyles({ colors, type }: Theme) {
+function createStyles({ skin, colors, type }: Theme) {
+  const anzeiger = skin === 'anzeiger';
   return StyleSheet.create({
-    list: { padding: spacing.lg, gap: spacing.md },
-    // "today" is lower case because it also stands inside sentences.
-    day: { ...type.headline, color: colors.foreground, textTransform: 'capitalize' },
+    // Edge to edge in Anzeiger; the rows bring their own padding.
+    list: { paddingVertical: spacing.sm, paddingHorizontal: anzeiger ? 0 : spacing.lg },
+    // No gap between rows: Netzplan's line runs through them.
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    trip: { flex: 1, minWidth: 0 },
+    day: {
+      flex: 1,
+      ...(anzeiger
+        ? {
+            ...type.overline,
+            color: colors.primary,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.xs,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.border,
+          }
+        : {
+            ...type.headline,
+            color: colors.foreground,
+            paddingVertical: spacing.sm,
+            // "today" is lower case because it also stands inside sentences.
+            textTransform: 'capitalize',
+          }),
+    },
   });
 }

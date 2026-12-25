@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,21 +11,17 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Countdown, countdownLabel } from '@/components/Countdown';
+import { ConnectionBoard } from '@/components/anzeiger/ConnectionBoard';
 import { EmptyState } from '@/components/EmptyState';
-import { LineBadge } from '@/components/LineBadge';
-import { NoticeLine } from '@/components/NoticeLine';
-import { PlatformTile } from '@/components/PlatformTile';
-import { PressableScale } from '@/components/PressableScale';
-import { serviceDescription } from '@/components/ServicePill';
+import { ConnectionMap } from '@/components/netzplan/ConnectionMap';
 import { departureStatus } from '@/lib/delay';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
-import { currentRideIndex, journeySteps, type Transfer } from '@/lib/journeySteps';
+import { currentRideIndex, journeySteps } from '@/lib/journeySteps';
 import { savedTripId } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
-import { addMinutes, berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
+import { berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
 import { useJourneys, type JourneySearch } from '@/lib/useJourneys';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
@@ -180,6 +176,8 @@ function JourneyView({
   const current = currentRideIndex(steps, now);
   const rideSteps = steps.flatMap((step, index) => (step.type === 'ride' ? [index] : []));
 
+  const Connection = theme.skin === 'anzeiger' ? ConnectionBoard : ConnectionMap;
+
   const openTrip = (leg: JourneyLeg) => {
     if (!leg.tripId) return;
     router.push({
@@ -239,67 +237,26 @@ function JourneyView({
             />
           }
         >
-          {note ? <Text style={styles.note}>{note}</Text> : null}
-          <Summary journey={journey} language={language} styles={styles} colors={colors} t={t} />
+          <View style={styles.inset}>
+            {note ? <Text style={styles.note}>{note}</Text> : null}
+            <Summary journey={journey} language={language} styles={styles} colors={colors} t={t} />
 
-          {/* One segment per ride; the ones already ridden are filled. */}
-          <View style={styles.progress} accessible={false}>
-            {rideSteps.map((stepIndex) => (
-              <View
-                key={stepIndex}
-                style={[
-                  styles.progressSegment,
-                  (current === -1 || stepIndex < current) && styles.progressDone,
-                ]}
-              />
-            ))}
+            {/* One segment per ride; the ones already ridden are filled. */}
+            <View style={styles.progress} accessible={false}>
+              {rideSteps.map((stepIndex) => (
+                <View
+                  key={stepIndex}
+                  style={[
+                    styles.progressSegment,
+                    (current === -1 || stepIndex < current) && styles.progressDone,
+                  ]}
+                />
+              ))}
+            </View>
           </View>
-
-          {steps.map((step, index) => {
-            if (step.type === 'ride') {
-              const isNow = index === current;
-              // Once the last ride has arrived nothing is "now" and nothing is
-              // dimmed: the whole connection is simply behind the rider.
-              const passed = current !== -1 && index < current;
-              return (
-                <Fragment key={index}>
-                  {isNow ? <Overline text={t('journey.now')} styles={styles} /> : null}
-                  <BoardRow
-                    leg={step.leg}
-                    isNow={isNow}
-                    passed={passed}
-                    now={now}
-                    onOpen={step.leg.tripId ? () => openTrip(step.leg) : undefined}
-                    styles={styles}
-                    t={t}
-                  />
-                  {isNow ? <Overline text={t('journey.next')} styles={styles} /> : null}
-                  <ExitRow leg={step.leg} passed={passed} styles={styles} t={t} />
-                </Fragment>
-              );
-            }
-            return step.type === 'transfer' ? (
-              <Change
-                key={index}
-                transfer={step.transfer}
-                passed={current !== -1 && index < current}
-                styles={styles}
-                colors={colors}
-                t={t}
-              />
-            ) : (
-              <View key={index} style={styles.aside}>
-                <Ionicons name="walk-outline" size={18} color={colors.mutedForeground} />
-                <Text style={[styles.asideText, styles.asideWalk]}>
-                  {t(
-                    'journey.walk',
-                    step.minutes,
-                    step.leg.destination !== step.leg.origin ? step.leg.destination : null,
-                  )}
-                </Text>
-              </View>
-            );
-          })}
+          <View style={theme.skin === 'netzplan' && styles.inset}>
+            <Connection steps={steps} current={current} now={now} onOpenTrip={openTrip} />
+          </View>
         </ScrollView>
       )}
     </View>
@@ -356,304 +313,13 @@ function Summary({
   );
 }
 
-function Overline({ text, styles }: { text: string; styles: Styles }) {
-  return (
-    <Text accessibilityRole="header" style={styles.overline}>
-      {text}
-    </Text>
-  );
-}
-
-// A row of the connection: the platform on the left edge, what to do in the
-// middle. The card clips its children so the tile sits flush against the edge;
-// padding lives on the body.
-function StepCard({
-  tile,
-  right,
-  highlight = false,
-  passed = false,
-  onPress,
-  label,
-  hint,
-  styles,
-  children,
-}: {
-  tile: ReactNode;
-  right?: ReactNode;
-  highlight?: boolean;
-  passed?: boolean;
-  onPress?: () => void;
-  label: string;
-  hint?: string;
-  styles: Styles;
-  children: ReactNode;
-}) {
-  const style = [styles.step, highlight && styles.stepNow, passed && styles.stepPassed];
-  const content = (
-    <>
-      {tile}
-      <View style={styles.stepBody}>{children}</View>
-      {right}
-    </>
-  );
-  return onPress ? (
-    <PressableScale
-      onPress={onPress}
-      style={style}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-    >
-      {content}
-    </PressableScale>
-  ) : (
-    <View style={style} accessible accessibilityLabel={label}>
-      {content}
-    </View>
-  );
-}
-
-// Getting on: the platform to board from, the service, and when it leaves.
-// For the ride the rider is on or waiting for this is the yellow card, with
-// the countdown.
-function BoardRow({
-  leg,
-  isNow,
-  passed,
-  now,
-  onOpen,
-  styles,
-  t,
-}: {
-  leg: JourneyLeg;
-  isNow: boolean;
-  passed: boolean;
-  now: string;
-  onOpen?: () => void;
-  styles: Styles;
-  t: Translate;
-}) {
-  const delay = !leg.cancelled && leg.departureDelayMinutes ? leg.departureDelayMinutes : 0;
-  const platformChanged = Boolean(leg.departurePlatform && leg.plannedDeparturePlatform);
-  const label = [
-    [leg.line, leg.kind ? serviceDescription(leg.kind, t) : null].filter(Boolean).join(', '),
-    leg.direction ? t('departure.to', leg.direction) : null,
-    leg.cancelled ? t('status.cancelled') : null,
-    `${leg.origin}, ${t('departure.departs', formatTime(leg.departure))}`,
-    delay ? t('departure.delayedBy', delay) : null,
-    platformChanged
-      ? t(
-          'departure.platformChanged',
-          leg.departurePlatform ?? '',
-          leg.plannedDeparturePlatform ?? '',
-        )
-      : leg.departurePlatform
-        ? t('departure.platform', leg.departurePlatform)
-        : null,
-    isNow && !leg.cancelled ? countdownLabel(leg.departure, delay, now, t) : null,
-    ...(leg.notices?.map((notice) => notice.text) ?? []),
-  ]
-    .filter(Boolean)
-    .join('. ');
-
-  return (
-    <StepCard
-      highlight={isNow}
-      passed={passed}
-      onPress={onOpen}
-      label={label}
-      hint={onOpen ? t('trip.openHint') : undefined}
-      styles={styles}
-      tile={
-        <PlatformTile
-          flush
-          tone={isNow ? 'highlight' : 'sign'}
-          platform={leg.departurePlatform}
-          plannedPlatform={leg.plannedDeparturePlatform}
-          kind={leg.kind}
-        />
-      }
-      right={
-        isNow ? (
-          <View style={styles.stepRight}>
-            <Countdown
-              tone="highlight"
-              time={leg.departure}
-              delayMinutes={leg.departureDelayMinutes}
-              now={now}
-              cancelled={leg.cancelled}
-            />
-          </View>
-        ) : null
-      }
-    >
-      <View style={styles.stepTitleRow}>
-        <LineBadge compact onHighlight={isNow} line={leg.line ?? ''} />
-        {leg.direction ? (
-          <Text style={[styles.stepTitle, isNow && styles.onNow]} numberOfLines={2}>
-            {t('departure.to', leg.direction)}
-          </Text>
-        ) : null}
-      </View>
-      {/* Two lines, so a long stop name can never push the time out. */}
-      <Text
-        style={[
-          styles.stepMeta,
-          isNow && styles.onNow,
-          leg.cancelled && (isNow ? styles.struckOnNow : styles.struck),
-        ]}
-        numberOfLines={2}
-      >
-        {leg.origin}
-      </Text>
-      <Text style={[styles.stepMeta, isNow && styles.onNow]}>
-        <Text style={leg.cancelled && (isNow ? styles.struckOnNow : styles.struck)}>
-          {t('departure.departs', formatTime(leg.departure))}
-        </Text>
-        {delay ? (
-          <Text style={isNow ? styles.onNowBold : styles.delayed}>
-            {' '}
-            {formatTime(addMinutes(leg.departure, delay))} (+{delay})
-          </Text>
-        ) : null}
-      </Text>
-      {leg.cancelled ? (
-        <Text style={[styles.cancelled, isNow && styles.onNowBold]}>{t('status.cancelled')}</Text>
-      ) : null}
-      {leg.notices?.map((notice) => (
-        <NoticeLine
-          key={notice.text}
-          notice={notice}
-          lines={4}
-          tone={isNow ? 'highlight' : 'default'}
-        />
-      ))}
-    </StepCard>
-  );
-}
-
-// Getting off: the platform to leave by, the stop, and when it arrives.
-function ExitRow({
-  leg,
-  passed,
-  styles,
-  t,
-}: {
-  leg: JourneyLeg;
-  passed: boolean;
-  styles: Styles;
-  t: Translate;
-}) {
-  const delay = !leg.cancelled && leg.arrivalDelayMinutes ? leg.arrivalDelayMinutes : 0;
-  const label = [
-    t('journey.exit'),
-    `${leg.destination}, ${t('departure.arrives', formatTime(leg.arrival))}`,
-    delay ? t('departure.delayedBy', delay) : null,
-    leg.arrivalPlatform && leg.plannedArrivalPlatform
-      ? t('departure.platformChanged', leg.arrivalPlatform, leg.plannedArrivalPlatform)
-      : leg.arrivalPlatform
-        ? t('departure.platform', leg.arrivalPlatform)
-        : null,
-  ]
-    .filter(Boolean)
-    .join('. ');
-
-  return (
-    <StepCard
-      passed={passed}
-      label={label}
-      styles={styles}
-      tile={
-        <PlatformTile
-          flush
-          label={t('journey.exit')}
-          platform={leg.arrivalPlatform}
-          plannedPlatform={leg.plannedArrivalPlatform}
-          kind={leg.kind}
-        />
-      }
-    >
-      <Text style={[styles.stepTitle, leg.cancelled && styles.struck]} numberOfLines={2}>
-        {leg.destination}
-      </Text>
-      <Text style={styles.stepMeta}>
-        <Text style={leg.cancelled && styles.struck}>
-          {t('departure.arrives', formatTime(leg.arrival))}
-        </Text>
-        {delay ? (
-          <Text style={styles.delayed}>
-            {' '}
-            {formatTime(addMinutes(leg.arrival, delay))} (+{delay})
-          </Text>
-        ) : null}
-      </Text>
-    </StepCard>
-  );
-}
-
-function Change({
-  transfer,
-  passed,
-  styles,
-  colors,
-  t,
-}: {
-  transfer: Transfer;
-  passed: boolean;
-  styles: Styles;
-  colors: Colors;
-  t: Translate;
-}) {
-  const { fromPlatform, toPlatform, status } = transfer;
-  const platforms =
-    fromPlatform && toPlatform
-      ? fromPlatform === toPlatform && !transfer.walkTo
-        ? t('journey.samePlatform', toPlatform)
-        : t('journey.platformChange', fromPlatform, toPlatform)
-      : toPlatform
-        ? t('journey.nextPlatform', toPlatform)
-        : null;
-  const warning =
-    status === 'missed' ? t('journey.missed') : status === 'tight' ? t('journey.tight') : null;
-  const tint = status === 'missed' ? colors.cancelled : status === 'tight' ? colors.delay : null;
-
-  return (
-    <View
-      style={[
-        styles.aside,
-        styles.asideChange,
-        passed && styles.stepPassed,
-        status === 'tight' && styles.asideTight,
-        status === 'missed' && styles.asideMissed,
-      ]}
-    >
-      <Ionicons name="swap-vertical" size={18} color={tint ?? colors.mutedForeground} />
-      <View style={styles.asideBody}>
-        <Text style={styles.asideTitle}>{t('journey.changeAt', transfer.station)}</Text>
-        {/* A change already missed has no time left worth stating. */}
-        <Text style={styles.asideText}>
-          {[status === 'missed' ? null : t('journey.changeTime', transfer.minutes), platforms]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
-        {transfer.walkMinutes > 0 ? (
-          <Text style={styles.asideText}>
-            {t('journey.walk', transfer.walkMinutes, transfer.walkTo ?? null)}
-          </Text>
-        ) : null}
-        {warning && tint ? (
-          <Text style={[styles.asideWarning, { color: tint }]}>{warning}</Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
 function createStyles({ colors, type, radii }: Theme) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-    content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm },
+    content: { paddingTop: spacing.sm, gap: spacing.sm },
+    // Netzplan's map keeps the margin; Anzeiger's table runs edge to edge.
+    inset: { paddingHorizontal: spacing.lg },
 
     note: { ...type.footnote, color: colors.mutedForeground },
     summary: { gap: spacing.xs, paddingBottom: spacing.sm },
@@ -684,67 +350,6 @@ function createStyles({ colors, type, radii }: Theme) {
       backgroundColor: colors.border,
     },
     progressDone: { backgroundColor: colors.primary },
-    overline: {
-      ...type.overline,
-      color: colors.mutedForeground,
-      textTransform: 'uppercase',
-      marginTop: spacing.xs,
-    },
-
-    // The card clips its children so the platform tile sits flush against the
-    // left edge; padding lives on the body.
-    step: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
-      backgroundColor: colors.card,
-      borderRadius: radii.lg,
-      borderCurve: 'continuous',
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
-      overflow: 'hidden',
-    },
-    // The step the rider is on: the one yellow card on the screen. Every text
-    // on it takes `highlightForeground`, because the status colours have no
-    // contrast guarantee on this fill.
-    stepNow: { backgroundColor: colors.highlight, borderColor: colors.highlight },
-    stepPassed: { opacity: 0.55 },
-    stepBody: {
-      flex: 1,
-      minWidth: 0,
-      padding: spacing.md,
-      gap: spacing.xs,
-      justifyContent: 'center',
-    },
-    stepRight: { paddingRight: spacing.md, justifyContent: 'center' },
-    stepTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    stepTitle: { flexShrink: 1, ...type.subheadBold, color: colors.foreground },
-    stepMeta: { ...type.footnote, color: colors.mutedForeground },
-    onNow: { color: colors.highlightForeground },
-    onNowBold: { ...type.footnoteBold, color: colors.highlightForeground },
-    delayed: { ...type.footnoteBold, color: colors.delay },
     struck: { textDecorationLine: 'line-through', color: colors.mutedForeground },
-    // On the yellow card the line stays but the colour must not change.
-    struckOnNow: { textDecorationLine: 'line-through' },
-    cancelled: { ...type.captionBold, color: colors.cancelled },
-
-    // Changes and walks sit between the ride cards, off the card surface:
-    // they are what happens on the platform, not on a train.
-    aside: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: spacing.md,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      borderRadius: radii.md,
-      borderCurve: 'continuous',
-    },
-    asideChange: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.input },
-    asideTight: { backgroundColor: colors.delaySoft },
-    asideMissed: { backgroundColor: colors.cancelledSoft },
-    asideBody: { flex: 1, gap: 2 },
-    asideTitle: { ...type.footnoteBold, color: colors.foreground },
-    asideText: { ...type.footnote, color: colors.mutedForeground },
-    asideWalk: { flex: 1 },
-    asideWarning: { ...type.footnoteBold },
   });
 }

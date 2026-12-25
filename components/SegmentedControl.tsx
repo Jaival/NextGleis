@@ -109,7 +109,8 @@ function createStyles({ colors, type, radii }: Theme) {
       left: 0,
       borderRadius: radii.sm,
       borderCurve: 'continuous',
-      backgroundColor: colors.card,
+      // Not the card colour: in dark colour sets that is darker than the track.
+      backgroundColor: colors.primary,
     },
     segment: {
       flex: 1,
@@ -118,6 +119,6 @@ function createStyles({ colors, type, radii }: Theme) {
       justifyContent: 'center',
     },
     text: { ...type.footnoteMedium, color: colors.mutedForeground },
-    textActive: { color: colors.foreground },
+    textActive: { color: colors.primaryForeground },
   });
 }

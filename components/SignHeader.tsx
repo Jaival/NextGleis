@@ -56,6 +56,12 @@ function createStyles({ colors, type }: Theme, topInset: number) {
       justifyContent: 'space-between',
       minHeight: 44,
     },
-    title: { ...type.title, color: colors.headerForeground, flexShrink: 1 },
+    title: {
+      ...type.title,
+      color: colors.headerForeground,
+      flexShrink: 1,
+      // On Now the title is a clock.
+      fontVariant: ['tabular-nums'],
+    },
   });
 }
