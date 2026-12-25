@@ -4,6 +4,14 @@ import type { EfaNetwork } from './networks.js';
 
 const REQUEST_TIMEOUT_MS = 5_000;
 
+export type FetchFn = typeof fetch;
+
+let fetchOverride: FetchFn | null = null;
+
+export function setEfaFetch(fn: FetchFn | null): void {
+  fetchOverride = fn;
+}
+
 export class EfaRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -36,7 +44,7 @@ export async function efaRequest<T>(
   // The signal covers the body as well as the headers, and aborts the socket
   // rather than leaving it running.
   try {
-    const res = await fetch(url, {
+    const res = await (fetchOverride ?? fetch)(url, {
       headers: { 'User-Agent': HAFAS_USER_AGENT, Accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });

@@ -142,9 +142,17 @@ export function ownerOf({ latitude, longitude }: Coordinates): NetworkId | undef
   return best?.id;
 }
 
+export type HafasClientProvider = (id: NetworkId) => HafasClient;
+
 const clients = new Map<NetworkId, HafasClient>();
+let clientProvider: HafasClientProvider | null = null;
+
+export function setHafasClientProvider(provider: HafasClientProvider | null): void {
+  clientProvider = provider;
+}
 
 export function clientFor(id: NetworkId): HafasClient {
+  if (clientProvider) return clientProvider(id);
   let client = clients.get(id);
   if (!client) {
     client = createClient(networkById(id).profile, HAFAS_USER_AGENT);
