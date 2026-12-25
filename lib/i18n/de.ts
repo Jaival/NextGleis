@@ -98,6 +98,8 @@ export const de: Messages = {
   'board.emptyTitle': 'Keine Abfahrten',
   'board.emptyMessage': 'In den nächsten Stunden fährt hier nichts ab.',
   'board.emptyMessageArrivals': 'In den nächsten Stunden kommt hier nichts an.',
+  'board.arrivalsUnavailableTitle': 'Ankünfte nicht verfügbar',
+  'board.arrivalsUnavailableMessage': 'Für diese Haltestelle sind keine Ankünfte verfügbar.',
   'board.disruptions': (count) =>
     `${count} ${plural(count, 'Störungsmeldung', 'Störungsmeldungen')}`,
   'board.showNotices': 'Störungsmeldungen anzeigen',

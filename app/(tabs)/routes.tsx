@@ -35,6 +35,7 @@ import { formatClock, formatDay } from '@/lib/time';
 import { useJourneys } from '@/lib/useJourneys';
 import { useNearbyStops } from '@/lib/useNearbyStops';
 import { useNow } from '@/lib/useNow';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useStationSearch } from '@/lib/useStationSearch';
 import { useTheme } from '@/lib/useTheme';
 import type {
@@ -110,6 +111,7 @@ export default function RoutesScreen() {
     setAppliedParams(paramsKey);
     setFrom({ id: fromEva, name: fromName });
     setTo({ id: toEva, name: toName });
+    setTripTime(LEAVE_NOW);
     setEditing(null);
   }
 
@@ -648,7 +650,6 @@ function JourneyList({
   const {
     isLoading,
     isError,
-    isRefetching,
     refetch,
     fetchStatus,
     hasPreviousPage,
@@ -685,6 +686,9 @@ function JourneyList({
   // Starting one page fetch cancels the other, so a quick tap on "Earlier"
   // would silently drop a "Later" still loading: one at a time.
   const fetchingPage = isFetchingPreviousPage || isFetchingNextPage;
+  // Ignore pulls while a page is loading (a refetch would cancel it via
+  // TanStack's cancelRefetch) or while offline.
+  const { refreshing, onRefresh } = usePullToRefresh(refetch, fetchingPage || isOffline);
 
   if (isLoading) {
     return isOffline ? (
@@ -709,13 +713,8 @@ function JourneyList({
       contentContainerStyle={styles.list}
       refreshControl={
         <RefreshControl
-          // isRefetching is also true while a page is added; that has its own
-          // spinner on the button. A refetch would cancel that page load
-          // (TanStack's cancelRefetch), so a pull during one is ignored.
-          refreshing={isRefetching && !isFetchingPreviousPage && !isFetchingNextPage}
-          onRefresh={() => {
-            if (!fetchingPage) refetch();
-          }}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           colors={[colors.primary]}
           tintColor={colors.primary}
         />

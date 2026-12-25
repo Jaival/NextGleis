@@ -89,6 +89,8 @@ export const en = {
   'board.emptyTitle': 'Nothing scheduled',
   'board.emptyMessage': 'No departures from this stop in the next couple of hours.',
   'board.emptyMessageArrivals': 'No arrivals at this stop in the next couple of hours.',
+  'board.arrivalsUnavailableTitle': 'Arrivals not available',
+  'board.arrivalsUnavailableMessage': "Arrival boards aren't available for this station.",
   'board.disruptions': (count: number) =>
     `${count} ${plural(count, 'disruption notice', 'disruption notices')}`,
   'board.showNotices': 'Show disruption notices',

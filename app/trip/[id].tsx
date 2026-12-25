@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
@@ -19,7 +19,9 @@ import { ServicePill } from '@/components/ServicePill';
 import { getTrip } from '@/lib/api';
 import { useT, type Translate } from '@/lib/i18n';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
-import { addMinutes, berlinNow, formatTime } from '@/lib/time';
+import { addMinutes, formatTime } from '@/lib/time';
+import { useNow } from '@/lib/useNow';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useTheme } from '@/lib/useTheme';
 import type { TripStop } from '@/types';
 
@@ -56,29 +58,52 @@ function stopLabel(stop: TripStop, passed: boolean, t: Translate): string {
 }
 
 export default function TripScreen() {
+  const { id, line, at, side } = useLocalSearchParams<{
+    id?: string;
+    line?: string;
+    at?: string;
+    side?: 'departures' | 'arrivals';
+  }>();
+
+  const tripId = typeof id === 'string' ? id.trim() : '';
+  // A link without a trip id has nothing to load.
+  if (!tripId) return <Redirect href="/" />;
+  return <TripDetail id={tripId} line={line} at={at} side={side} />;
+}
+
+function TripDetail({
+  id,
+  line,
+  at,
+  side,
+}: {
+  id: string;
+  line?: string;
+  at?: string;
+  side?: 'departures' | 'arrivals';
+}) {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const t = useT();
   const router = useRouter();
-  const { id, line, at, side } = useLocalSearchParams<{
-    id: string;
-    line?: string;
-    at?: string;
-    side?: 'departures' | 'arrivals';
-  }>();
 
   const isFocused = useIsFocused();
-  const { data, isLoading, isError, isRefetching, refetch, fetchStatus } = useQuery({
+  // One clock for the screen: passed stops advance even when a refetch returns
+  // unchanged timetable data, and the clock pauses while out of view.
+  const now = useNow(isFocused);
+  const { data, isLoading, isError, refetch, fetchStatus } = useQuery({
     queryKey: ['trip', id],
     queryFn: ({ signal }) => getTrip(id, signal),
+    enabled: Boolean(id),
     // Stop polling while another screen covers this one; refetch once on
     // return if stale.
     subscribed: isFocused,
     refetchInterval: 30_000,
   });
   const isOffline = fetchStatus === 'paused';
+  const { refreshing, onRefresh } = usePullToRefresh(refetch, isOffline);
   const stops = useMemo(() => data?.stops ?? [], [data]);
 
   // The stop the rider came from: the one whose time on this trip is the
@@ -92,9 +117,6 @@ export default function TripScreen() {
   );
 
   // A stop is behind the service once its (realtime) departure has passed.
-  // Recomputed on each render (every refetch at least), so it keeps up with
-  // the clock while the screen is open.
-  const now = berlinNow();
   let passedUntil = -1;
   stops.forEach((stop, index) => {
     const { scheduled, delay } = stopTime(stop);
@@ -203,8 +225,8 @@ export default function TripScreen() {
           scrollIndicatorInsets={{ bottom: insets.bottom }}
           refreshControl={
             <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={refetch}
+              refreshing={refreshing}
+              onRefresh={onRefresh}
               colors={[colors.primary]}
               tintColor={colors.primary}
             />
