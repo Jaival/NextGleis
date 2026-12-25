@@ -37,7 +37,11 @@ function delayMinutes(seconds: number): number {
   return Math.max(0, Math.round(seconds / 60));
 }
 
-function describeLine(line: Line | undefined): { label: string; kind: ServiceKind; operator?: string } {
+function describeLine(line: Line | undefined): {
+  label: string;
+  kind: ServiceKind;
+  operator?: string;
+} {
   const category = line?.productName ?? undefined;
   const operator = line?.operator?.name ?? undefined;
   const kind = classifyService({ category, product: line?.product ?? undefined, operator });
@@ -62,66 +66,50 @@ function placeName(place: Station | Stop | Location | undefined): string {
   return (place as { name?: string } | undefined)?.name ?? '';
 }
 
-export function toDepartureRow(departure: Alternative): DepartureRow | null {
-  const planned = departure.plannedWhen ?? departure.when;
+type BoardRowBase = Omit<DepartureRow, 'direction'>;
+
+function toBoardRowBase(alternative: Alternative): BoardRowBase | null {
+  const planned = alternative.plannedWhen ?? alternative.when;
   if (!planned) return null;
 
-  const line = describeLine(departure.line);
-  const row: DepartureRow = {
+  const line = describeLine(alternative.line);
+  const row: BoardRowBase = {
     line: line.label,
-    direction: departure.direction ?? '',
     scheduledTime: wallClock(planned),
-    cancelled: Boolean(departure.cancelled),
+    cancelled: Boolean(alternative.cancelled),
     kind: line.kind,
   };
 
-  // A cancelled departure has no `when`; a missing `delay` means the network
+  // A cancelled service has no `when`; a missing `delay` means the network
   // has no realtime data for it, not that it's on time.
-  if (!row.cancelled && departure.when && typeof departure.delay === 'number') {
-    row.actualTime = wallClock(departure.when);
-    row.delayMinutes = delayMinutes(departure.delay);
+  if (!row.cancelled && alternative.when && typeof alternative.delay === 'number') {
+    row.actualTime = wallClock(alternative.when);
+    row.delayMinutes = delayMinutes(alternative.delay);
   }
 
-  const platform = departure.platform ?? departure.plannedPlatform;
+  const platform = alternative.platform ?? alternative.plannedPlatform;
   if (platform) row.platform = platform;
-  const plannedPlatform = changedFrom(departure.plannedPlatform, platform);
+  const plannedPlatform = changedFrom(alternative.plannedPlatform, platform);
   if (plannedPlatform) row.plannedPlatform = plannedPlatform;
   if (line.operator) row.operator = line.operator;
-  const notices = toNotices(departure.remarks);
+  const notices = toNotices(alternative.remarks);
   if (notices) row.notices = notices;
 
   return row;
 }
 
+export function toDepartureRow(departure: Alternative): DepartureRow | null {
+  const base = toBoardRowBase(departure);
+  if (!base) return null;
+  return { ...base, direction: departure.direction ?? '' };
+}
+
 // Mirrors toDepartureRow, but an arrival's "where from" is a place
 // (`origin`), not the string `direction` a departure carries.
 export function toArrivalRow(arrival: Alternative): ArrivalRow | null {
-  const planned = arrival.plannedWhen ?? arrival.when;
-  if (!planned) return null;
-
-  const line = describeLine(arrival.line);
-  const row: ArrivalRow = {
-    line: line.label,
-    origin: placeName(arrival.origin) || (arrival.direction ?? ''),
-    scheduledTime: wallClock(planned),
-    cancelled: Boolean(arrival.cancelled),
-    kind: line.kind,
-  };
-
-  if (!row.cancelled && arrival.when && typeof arrival.delay === 'number') {
-    row.actualTime = wallClock(arrival.when);
-    row.delayMinutes = delayMinutes(arrival.delay);
-  }
-
-  const platform = arrival.platform ?? arrival.plannedPlatform;
-  if (platform) row.platform = platform;
-  const plannedPlatform = changedFrom(arrival.plannedPlatform, platform);
-  if (plannedPlatform) row.plannedPlatform = plannedPlatform;
-  if (line.operator) row.operator = line.operator;
-  const notices = toNotices(arrival.remarks);
-  if (notices) row.notices = notices;
-
-  return row;
+  const base = toBoardRowBase(arrival);
+  if (!base) return null;
+  return { ...base, origin: placeName(arrival.origin) || (arrival.direction ?? '') };
 }
 
 function toLeg(leg: Leg, network: NetworkId): JourneyLeg | null {
@@ -148,8 +136,10 @@ function toLeg(leg: Leg, network: NetworkId): JourneyLeg | null {
     direction: leg.direction ?? undefined,
     cancelled: Boolean(leg.cancelled),
   };
-  if (typeof leg.departureDelay === 'number') out.departureDelayMinutes = delayMinutes(leg.departureDelay);
-  if (typeof leg.arrivalDelay === 'number') out.arrivalDelayMinutes = delayMinutes(leg.arrivalDelay);
+  if (typeof leg.departureDelay === 'number')
+    out.departureDelayMinutes = delayMinutes(leg.departureDelay);
+  if (typeof leg.arrivalDelay === 'number')
+    out.arrivalDelayMinutes = delayMinutes(leg.arrivalDelay);
   const departurePlatform = leg.departurePlatform ?? leg.plannedDeparturePlatform;
   if (departurePlatform) out.departurePlatform = departurePlatform;
   const plannedDeparturePlatform = changedFrom(leg.plannedDeparturePlatform, departurePlatform);
@@ -174,7 +164,8 @@ function toTripStop(stopover: StopOver, network: NetworkId): TripStop | null {
   if (arrival) stop.arrival = wallClock(arrival);
   const departure = stopover.plannedDeparture ?? stopover.departure;
   if (departure) stop.departure = wallClock(departure);
-  if (typeof stopover.arrivalDelay === 'number') stop.arrivalDelayMinutes = delayMinutes(stopover.arrivalDelay);
+  if (typeof stopover.arrivalDelay === 'number')
+    stop.arrivalDelayMinutes = delayMinutes(stopover.arrivalDelay);
   if (typeof stopover.departureDelay === 'number') {
     stop.departureDelayMinutes = delayMinutes(stopover.departureDelay);
   }
@@ -207,7 +198,11 @@ export function toTrip(trip: HafasTrip, network: NetworkId): Trip {
   return out;
 }
 
-export function toJourney(journey: HafasJourney, index: number, network: NetworkId): Journey | null {
+export function toJourney(
+  journey: HafasJourney,
+  index: number,
+  network: NetworkId,
+): Journey | null {
   const first = journey.legs[0];
   const last = journey.legs[journey.legs.length - 1];
   const plannedDeparture = first?.plannedDeparture ?? first?.departure;
@@ -227,7 +222,8 @@ export function toJourney(journey: HafasJourney, index: number, network: Network
     arrival: wallClock(plannedArrival),
     departureDelayMinutes:
       typeof first.departureDelay === 'number' ? delayMinutes(first.departureDelay) : undefined,
-    arrivalDelayMinutes: typeof last.arrivalDelay === 'number' ? delayMinutes(last.arrivalDelay) : undefined,
+    arrivalDelayMinutes:
+      typeof last.arrivalDelay === 'number' ? delayMinutes(last.arrivalDelay) : undefined,
     durationMinutes: Math.round((Date.parse(actualArrival) - Date.parse(actualDeparture)) / 60_000),
     transfers: Math.max(0, riding.length - 1),
     cancelled: riding.some((leg) => leg.cancelled),

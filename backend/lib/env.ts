@@ -1,5 +1,6 @@
 export const DB_API_BASE_URL =
-  process.env.DB_API_BASE_URL ?? 'https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1';
+  process.env.DB_API_BASE_URL ??
+  'https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1';
 
 // hafas-client sends this as the User-Agent so network operators can tell who
 // is calling — set it to something that identifies the deployment (a URL or a

@@ -8,7 +8,12 @@ import { toArrivalRow, toDepartureRow, toJourney, toTrip } from '../lib/hafas/no
 // Fixtures carry only the fields the normalizers read.
 const departure = (fields: Record<string, unknown>) => fields as unknown as Alternative;
 
-const ICE = { productName: 'ICE', name: 'ICE 1652', product: 'nationalExpress', operator: { name: 'DB Fernverkehr AG' } };
+const ICE = {
+  productName: 'ICE',
+  name: 'ICE 1652',
+  product: 'nationalExpress',
+  operator: { name: 'DB Fernverkehr AG' },
+};
 const TRAM = { productName: 'Str', name: 'Str 11', product: 'tram' };
 
 describe('HAFAS toDepartureRow', () => {
@@ -39,7 +44,12 @@ describe('HAFAS toDepartureRow', () => {
 
   it('shows an early departure as on time', () => {
     const row = toDepartureRow(
-      departure({ line: TRAM, plannedWhen: '2026-10-09T13:00:00+02:00', when: '2026-10-09T12:59:00+02:00', delay: -60 }),
+      departure({
+        line: TRAM,
+        plannedWhen: '2026-10-09T13:00:00+02:00',
+        when: '2026-10-09T12:59:00+02:00',
+        delay: -60,
+      }),
     );
     assert.equal(row?.delayMinutes, 0);
     assert.equal(row?.line, 'Tram 11');
@@ -47,23 +57,49 @@ describe('HAFAS toDepartureRow', () => {
   });
 
   it('has no realtime fields without a delay, or when cancelled', () => {
-    const noRealtime = toDepartureRow(departure({ line: TRAM, plannedWhen: '2026-10-09T13:00:00+02:00', when: '2026-10-09T13:00:00+02:00' }));
+    const noRealtime = toDepartureRow(
+      departure({
+        line: TRAM,
+        plannedWhen: '2026-10-09T13:00:00+02:00',
+        when: '2026-10-09T13:00:00+02:00',
+      }),
+    );
     assert.equal(noRealtime?.actualTime, undefined);
     assert.equal(noRealtime?.delayMinutes, undefined);
 
     const cancelled = toDepartureRow(
-      departure({ line: TRAM, plannedWhen: '2026-10-09T13:00:00+02:00', cancelled: true, delay: 120, when: null }),
+      departure({
+        line: TRAM,
+        plannedWhen: '2026-10-09T13:00:00+02:00',
+        cancelled: true,
+        delay: 120,
+        when: null,
+      }),
     );
     assert.equal(cancelled?.cancelled, true);
     assert.equal(cancelled?.actualTime, undefined);
   });
 
   it('flags a platform change, but not a sector letter', () => {
-    const moved = toDepartureRow(departure({ line: ICE, plannedWhen: '2026-10-09T13:00:00+02:00', platform: '7', plannedPlatform: '5' }));
+    const moved = toDepartureRow(
+      departure({
+        line: ICE,
+        plannedWhen: '2026-10-09T13:00:00+02:00',
+        platform: '7',
+        plannedPlatform: '5',
+      }),
+    );
     assert.equal(moved?.platform, '7');
     assert.equal(moved?.plannedPlatform, '5');
 
-    const sector = toDepartureRow(departure({ line: ICE, plannedWhen: '2026-10-09T13:00:00+02:00', platform: '13D-F', plannedPlatform: '13' }));
+    const sector = toDepartureRow(
+      departure({
+        line: ICE,
+        plannedWhen: '2026-10-09T13:00:00+02:00',
+        platform: '13D-F',
+        plannedPlatform: '13',
+      }),
+    );
     assert.equal(sector?.platform, '13D-F');
     assert.equal(sector?.plannedPlatform, undefined);
   });
@@ -93,11 +129,61 @@ describe('HAFAS toDepartureRow', () => {
 });
 
 describe('HAFAS toArrivalRow', () => {
-  it('names where the service comes from', () => {
+  it('names where the service comes from and maps realtime, platform, operator, and notices', () => {
     const row = toArrivalRow(
-      departure({ line: ICE, origin: { type: 'stop', name: 'Dresden Hbf' }, plannedWhen: '2026-10-09T12:40:00+02:00' }),
+      departure({
+        line: ICE,
+        origin: { type: 'stop', name: 'Dresden Hbf' },
+        plannedWhen: '2026-10-09T12:40:00+02:00',
+        when: '2026-10-09T12:46:00+02:00',
+        delay: 360,
+        platform: '9',
+        plannedPlatform: '5',
+        remarks: [{ type: 'status', text: 'Coach order changed' }],
+      }),
     );
-    assert.equal(row?.origin, 'Dresden Hbf');
+    assert.deepEqual(row, {
+      line: 'ICE 1652',
+      origin: 'Dresden Hbf',
+      scheduledTime: '2026-10-09T12:40:00',
+      actualTime: '2026-10-09T12:46:00',
+      delayMinutes: 6,
+      cancelled: false,
+      kind: 'db',
+      platform: '9',
+      plannedPlatform: '5',
+      operator: 'DB Fernverkehr AG',
+      notices: [{ severity: 'info', text: 'Coach order changed' }],
+    });
+  });
+
+  it('falls back to direction when origin is absent, and omits realtime without delay or when cancelled', () => {
+    const noRealtime = toArrivalRow(
+      departure({
+        line: TRAM,
+        direction: 'Hauptbahnhof',
+        plannedWhen: '2026-10-09T13:00:00+02:00',
+        when: '2026-10-09T13:00:00+02:00',
+      }),
+    );
+    assert.equal(noRealtime?.origin, 'Hauptbahnhof');
+    assert.equal(noRealtime?.actualTime, undefined);
+    assert.equal(noRealtime?.delayMinutes, undefined);
+
+    const cancelled = toArrivalRow(
+      departure({
+        line: TRAM,
+        origin: { type: 'stop', name: 'Ostbahnhof' },
+        plannedWhen: '2026-10-09T13:00:00+02:00',
+        when: '2026-10-09T13:05:00+02:00',
+        delay: 300,
+        cancelled: true,
+      }),
+    );
+    assert.equal(cancelled?.cancelled, true);
+    assert.equal(cancelled?.actualTime, undefined);
+    assert.equal(cancelled?.delayMinutes, undefined);
+    assert.equal(toArrivalRow(departure({ line: TRAM })), null);
   });
 });
 
@@ -106,9 +192,30 @@ describe('HAFAS toJourney', () => {
     const journey = toJourney(
       {
         legs: [
-          { origin: { name: 'A' }, destination: { name: 'B' }, plannedDeparture: '2026-10-09T10:00:00+02:00', plannedArrival: '2026-10-09T10:20:00+02:00', line: TRAM },
-          { origin: { name: 'B' }, destination: { name: 'C' }, plannedDeparture: '2026-10-09T10:20:00+02:00', plannedArrival: '2026-10-09T10:25:00+02:00', walking: true, distance: 300 },
-          { origin: { name: 'C' }, destination: { name: 'D' }, plannedDeparture: '2026-10-09T10:30:00+02:00', plannedArrival: '2026-10-09T11:10:00+02:00', departureDelay: 120, line: ICE, tripId: '1|234|0|80|9102026' },
+          {
+            origin: { name: 'A' },
+            destination: { name: 'B' },
+            plannedDeparture: '2026-10-09T10:00:00+02:00',
+            plannedArrival: '2026-10-09T10:20:00+02:00',
+            line: TRAM,
+          },
+          {
+            origin: { name: 'B' },
+            destination: { name: 'C' },
+            plannedDeparture: '2026-10-09T10:20:00+02:00',
+            plannedArrival: '2026-10-09T10:25:00+02:00',
+            walking: true,
+            distance: 300,
+          },
+          {
+            origin: { name: 'C' },
+            destination: { name: 'D' },
+            plannedDeparture: '2026-10-09T10:30:00+02:00',
+            plannedArrival: '2026-10-09T11:10:00+02:00',
+            departureDelay: 120,
+            line: ICE,
+            tripId: '1|234|0|80|9102026',
+          },
         ],
       } as unknown as HafasJourney,
       0,
@@ -132,10 +239,25 @@ describe('HAFAS toTrip', () => {
         line: ICE,
         direction: 'Wiesbaden Hbf',
         stopovers: [
-          { stop: { type: 'stop', id: '8010085', name: 'Dresden Hbf' }, plannedDeparture: '2026-10-09T08:11:00+02:00', departurePlatform: '12', plannedDeparturePlatform: '3' },
+          {
+            stop: { type: 'stop', id: '8010085', name: 'Dresden Hbf' },
+            plannedDeparture: '2026-10-09T08:11:00+02:00',
+            departurePlatform: '12',
+            plannedDeparturePlatform: '3',
+          },
           { stop: { type: 'stop', id: '1', name: 'Passed through' }, passBy: true },
-          { stop: { type: 'stop', id: '8000105', name: 'Frankfurt Hbf' }, plannedArrival: '2026-10-09T12:40:00+02:00', plannedDeparture: '2026-10-09T12:43:00+02:00', departureDelay: 900 },
-          { stop: { type: 'stop', id: '8000250', name: 'Wiesbaden Hbf' }, plannedArrival: '2026-10-09T13:32:00+02:00', arrivalPlatform: '5', cancelled: true },
+          {
+            stop: { type: 'stop', id: '8000105', name: 'Frankfurt Hbf' },
+            plannedArrival: '2026-10-09T12:40:00+02:00',
+            plannedDeparture: '2026-10-09T12:43:00+02:00',
+            departureDelay: 900,
+          },
+          {
+            stop: { type: 'stop', id: '8000250', name: 'Wiesbaden Hbf' },
+            plannedArrival: '2026-10-09T13:32:00+02:00',
+            arrivalPlatform: '5',
+            cancelled: true,
+          },
         ],
       } as unknown as HafasTrip,
       'rmv',
@@ -168,8 +290,14 @@ describe('EFA toDepartureRow', () => {
   });
 
   it('converts UTC to Berlin time on both sides of the DST change', () => {
-    assert.equal(efaDepartureRow(event({ departureTimePlanned: '2026-10-24T10:00:00Z' }))?.scheduledTime, '2026-10-24T12:00:00');
-    assert.equal(efaDepartureRow(event({ departureTimePlanned: '2026-10-26T10:00:00Z' }))?.scheduledTime, '2026-10-26T11:00:00');
+    assert.equal(
+      efaDepartureRow(event({ departureTimePlanned: '2026-10-24T10:00:00Z' }))?.scheduledTime,
+      '2026-10-24T12:00:00',
+    );
+    assert.equal(
+      efaDepartureRow(event({ departureTimePlanned: '2026-10-26T10:00:00Z' }))?.scheduledTime,
+      '2026-10-26T11:00:00',
+    );
   });
 
   it("reads Stuttgart's Stadtbahn as the U-Bahn it's signed as", () => {
@@ -181,7 +309,10 @@ describe('EFA toDepartureRow', () => {
 
   it('takes the delay from the estimated time', () => {
     const row = efaDepartureRow(
-      event({ departureTimePlanned: '2026-10-09T10:00:00Z', departureTimeEstimated: '2026-10-09T10:04:00Z' }),
+      event({
+        departureTimePlanned: '2026-10-09T10:00:00Z',
+        departureTimeEstimated: '2026-10-09T10:04:00Z',
+      }),
     );
     assert.equal(row?.delayMinutes, 4);
     assert.equal(row?.actualTime, '2026-10-09T12:04:00');
@@ -194,18 +325,32 @@ describe('EFA toDepartureRow', () => {
       type: 'platform',
       properties: { platformName, plannedPlatformName },
     });
-    const same = efaDepartureRow(event({ departureTimePlanned: '2026-10-09T10:00:00Z', location: location('Gleis 3', 'Gleis 3') }));
+    const same = efaDepartureRow(
+      event({
+        departureTimePlanned: '2026-10-09T10:00:00Z',
+        location: location('Gleis 3', 'Gleis 3'),
+      }),
+    );
     assert.equal(same?.platform, '3');
     assert.equal(same?.plannedPlatform, undefined);
 
-    const moved = efaDepartureRow(event({ departureTimePlanned: '2026-10-09T10:00:00Z', location: location('Gleis 4', 'Gleis 3') }));
+    const moved = efaDepartureRow(
+      event({
+        departureTimePlanned: '2026-10-09T10:00:00Z',
+        location: location('Gleis 4', 'Gleis 3'),
+      }),
+    );
     assert.equal(moved?.platform, '4');
     assert.equal(moved?.plannedPlatform, '3');
   });
 
   it('has no realtime for a cancelled departure', () => {
     const row = efaDepartureRow(
-      event({ isCancelled: true, departureTimePlanned: '2026-10-09T10:00:00Z', departureTimeEstimated: '2026-10-09T10:05:00Z' }),
+      event({
+        isCancelled: true,
+        departureTimePlanned: '2026-10-09T10:00:00Z',
+        departureTimeEstimated: '2026-10-09T10:05:00Z',
+      }),
     );
     assert.equal(row?.cancelled, true);
     assert.equal(row?.delayMinutes, undefined);

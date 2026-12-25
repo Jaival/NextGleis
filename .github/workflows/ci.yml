@@ -50,8 +50,14 @@ jobs:
       - name: Lint
         run: bun run lint
 
+      - name: Lint (backend)
+        run: bun run lint:backend
+
       - name: Formatting
         run: bun run format:check
+
+      - name: Formatting (backend)
+        run: bun run format:check:backend
 
       # Native module versions that don't match the SDK are the most common
       # cause of a build that compiles but crashes on launch.

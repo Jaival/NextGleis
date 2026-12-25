@@ -1,8 +1,21 @@
 import { HAFAS_USER_AGENT } from '../env.js';
-import { UpstreamTimeoutError } from '../hafas/networks.js';
+import { UpstreamTimeoutError, withTimeout } from '../hafas/networks.js';
 import type { EfaNetwork } from './networks.js';
 
 const REQUEST_TIMEOUT_MS = 5_000;
+
+export type FetchFn = typeof fetch;
+
+export type EfaRequestOptions = {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+};
+
+let fetchOverride: FetchFn | null = null;
+
+export function setEfaFetch(fn: FetchFn | null): void {
+  fetchOverride = fn;
+}
 
 export class EfaRequestError extends Error {
   constructor(message: string) {
@@ -27,25 +40,42 @@ export async function efaRequest<T>(
   network: EfaNetwork,
   request: string,
   params: Record<string, string>,
+  options?: EfaRequestOptions,
 ): Promise<T> {
+  const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const url = new URL(`${network.endpoint}${request}`);
   url.searchParams.set('outputFormat', 'rapidJSON');
   url.searchParams.set('coordOutputFormat', 'WGS84[dd.ddddd]');
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
 
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const fetchSignal = options?.signal
+    ? AbortSignal.any([timeoutSignal, options.signal])
+    : timeoutSignal;
+
   // The signal covers the body as well as the headers, and aborts the socket
-  // rather than leaving it running.
+  // rather than leaving it running. Wrapping with `withTimeout` guarantees the
+  // deadline also holds when a test stub ignores `init.signal`.
   try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': HAFAS_USER_AGENT, Accept: 'application/json' },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      throw new EfaRequestError(`${network.label} request to ${request} failed with ${res.status}`);
-    }
-    return (await res.json()) as T;
+    return await withTimeout(
+      (async () => {
+        const res = await (fetchOverride ?? fetch)(url, {
+          headers: { 'User-Agent': HAFAS_USER_AGENT, Accept: 'application/json' },
+          signal: fetchSignal,
+        });
+        if (!res.ok) {
+          throw new EfaRequestError(
+            `${network.label} request to ${request} failed with ${res.status}`,
+          );
+        }
+        return (await res.json()) as T;
+      })(),
+      timeoutMs,
+      options?.signal,
+    );
   } catch (err) {
-    if (err instanceof Error && err.name === 'TimeoutError') throw new UpstreamTimeoutError(REQUEST_TIMEOUT_MS);
+    if (err instanceof Error && err.name === 'TimeoutError')
+      throw new UpstreamTimeoutError(timeoutMs);
     throw err;
   }
 }

@@ -1,5 +1,8 @@
 import { parseEfaStopId, type EfaStopRef } from './efa/stopId.js';
-import { parseStopId as parseHafasStopId, type ParsedStopId as HafasParsedStopId } from './hafas/stopId.js';
+import {
+  parseStopId as parseHafasStopId,
+  type ParsedStopId as HafasParsedStopId,
+} from './hafas/stopId.js';
 
 // Every stop id the app hands the backend, across both sources: a HAFAS
 // network ref or a legacy EVA number (see hafas/stopId.ts), or now an EFA

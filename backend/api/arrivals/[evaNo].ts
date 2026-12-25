@@ -2,13 +2,11 @@ import { fromBerlinWallClock } from '../../lib/berlinTime.js';
 import { cached } from '../../lib/cache.js';
 import { hafasArrivalBoard } from '../../lib/hafas/board.js';
 import { preferOwner } from '../../lib/hafas/resolve.js';
-import { cacheOnCdn, queryParam, sendError, type ApiRequest, type ApiResponse } from '../../lib/http.js';
+import { apiHandler, cacheOnCdn, queryParam } from '../../lib/http.js';
 import { parseStopId } from '../../lib/stopId.js';
 
 // GET /api/arrivals/<stop id>[?when=<Berlin wall-clock>] — see the board route.
-export default async function handler(req: ApiRequest, res: ApiResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-
+export default apiHandler(async (req, res) => {
   const stopId = queryParam(req, 'evaNo');
   const stop = stopId ? parseStopId(stopId) : null;
   if (!stopId || !stop) {
@@ -29,13 +27,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
-  try {
-    const rows = await cached(`arrivals:${stopId}@${whenParam ?? 'now'}`, 25_000, async () =>
-      hafasArrivalBoard(await preferOwner(stop.ref), when),
-    );
-    cacheOnCdn(res, 25);
-    res.status(200).json(rows);
-  } catch (err) {
-    sendError(res, err);
-  }
-}
+  const rows = await cached(`arrivals:${stopId}@${whenParam ?? 'now'}`, 25_000, async () =>
+    hafasArrivalBoard(await preferOwner(stop.ref), when),
+  );
+  cacheOnCdn(res, 25);
+  res.status(200).json(rows);
+});

@@ -89,6 +89,8 @@ export const en = {
   'board.emptyTitle': 'Nothing scheduled',
   'board.emptyMessage': 'No departures from this stop in the next couple of hours.',
   'board.emptyMessageArrivals': 'No arrivals at this stop in the next couple of hours.',
+  'board.arrivalsUnavailableTitle': 'Arrivals not available',
+  'board.arrivalsUnavailableMessage': "Arrival boards aren't available for this station.",
   'board.disruptions': (count: number) =>
     `${count} ${plural(count, 'disruption notice', 'disruption notices')}`,
   'board.showNotices': 'Show disruption notices',
@@ -185,6 +187,8 @@ export const en = {
   'routes.chooseAs': (name: string, role: string) => `Choose ${name} as ${role}`,
   'routes.endLabel': (title: string, name: string) => `${title} ${name}. Tap to change.`,
   'routes.chooseEnd': (role: string) => `Choose ${role}`,
+  'routes.favoriteStops': 'Favorite stops',
+  'routes.recentStops': 'Recent stops',
   'routes.saved': 'Saved routes',
   'routes.planTitle': 'Plan a trip',
   'routes.planMessage':

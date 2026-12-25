@@ -2,7 +2,16 @@ import { create } from 'zustand';
 import { getFavoriteRoutes, saveFavoriteRoutes } from './storage';
 import type { FavoriteRoute } from '@/types';
 
-type FavoriteRouteInput = { fromEva: string; fromName: string; toEva: string; toName: string };
+type FavoriteRouteInput = {
+  fromEva: string;
+  fromName: string;
+  toEva: string;
+  toName: string;
+  fromLat?: number;
+  fromLon?: number;
+  toLat?: number;
+  toLon?: number;
+};
 
 export function routeId(fromEva: string, toEva: string): string {
   return `${fromEva}-${toEva}`;

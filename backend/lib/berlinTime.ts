@@ -30,6 +30,7 @@ export function fromBerlinWallClock(wall: string): Date | null {
   const match = WALL_CLOCK.exec(wall);
   if (!match) return null;
   const [, year, month, day, hour, minute, second = '00'] = match;
+  if (!year || !month || !day || !hour || !minute) return null;
   const asUtc = Date.UTC(+year, +month - 1, +day, +hour, +minute, +second);
   if (Number.isNaN(asUtc)) return null;
 

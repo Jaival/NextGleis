@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { getJourneys, type JourneyQuery } from './api';
+import { getJourneys, type JourneyQuery, type StopCoords } from './api';
 import { needsLongDistanceTicket } from './product';
 import type { Journey } from '@/types';
 
@@ -12,6 +12,8 @@ export type JourneySearch = {
   arrival: boolean;
   // Leave out trains the Deutschlandticket doesn't cover.
   regionalOnly: boolean;
+  fromCoords?: StopCoords;
+  toCoords?: StopCoords;
 };
 
 // The connections of one search, in pages towards earlier and later. Shared by
@@ -19,12 +21,14 @@ export type JourneySearch = {
 // the same cache entry, so opening a connection shows it at once and keeps it
 // up to date. `subscribed` false stops the polling for a screen out of view.
 export function useJourneys(
-  { fromId, toId, when, arrival, regionalOnly }: JourneySearch,
+  { fromId, toId, when, arrival, regionalOnly, fromCoords, toCoords }: JourneySearch,
   subscribed: boolean,
+  options?: { staleTime?: number },
 ) {
   const query = useInfiniteQuery({
     queryKey: ['journeys', fromId, toId, arrival, when?.toISOString() ?? 'now', regionalOnly],
-    queryFn: ({ pageParam, signal }) => getJourneys(fromId, toId, pageParam, regionalOnly, signal),
+    queryFn: ({ pageParam, signal }) =>
+      getJourneys(fromId, toId, pageParam, regionalOnly, signal, { fromCoords, toCoords }),
     initialPageParam: (when ? { when, arrival } : { arrival: false }) as JourneyQuery,
     getPreviousPageParam: (first): JourneyQuery | undefined =>
       first.earlierRef ? { earlier: first.earlierRef } : undefined,
@@ -34,6 +38,7 @@ export function useJourneys(
     // Connections shift with realtime delays; a minute is fresh enough while
     // one is on screen.
     refetchInterval: 60_000,
+    ...(options?.staleTime !== undefined ? { staleTime: options.staleTime } : {}),
   });
 
   // Neighbouring pages can repeat a connection where they meet. In

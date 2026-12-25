@@ -1,16 +1,23 @@
 import type { Location, Station, Stop } from 'hafas-client';
 import { type Candidate, SAME_STOP_METRES } from '../searchCandidate.js';
-import { normalizeStopName, tokenize } from '../searchText.js';
+import { normalizeStopName } from '../searchText.js';
 import { coordinatesOf, metresBetween, type Coordinates } from './geo.js';
-import { clientFor, NETWORKS, ownerOf, withTimeout, type Network, type NetworkId } from './networks.js';
+import {
+  clientFor,
+  NETWORKS,
+  ownerOf,
+  withTimeout,
+  type Network,
+  type NetworkId,
+} from './networks.js';
 import { formatStopId } from './stopId.js';
 
 // Search asks every network at once, so one slow network must not hold up the
 // answer from the rest.
-const SEARCH_TIMEOUT_MS = 4_500;
+const SEARCH_TIMEOUT_MS = 1_800;
 const RESULTS_PER_NETWORK = 8;
 
-type RawCandidate = {
+export type RawHafasCandidate = {
   network: Network;
   id: string;
   name: string;
@@ -26,7 +33,7 @@ function toCandidate(
   place: Station | Stop | Location,
   rank: number,
   tokens: string[],
-): RawCandidate | null {
+): RawHafasCandidate | null {
   // Addresses and POIs are switched off in the query; this catches any that
   // slip through anyway.
   if (place.type === 'location' || !place.id || !place.name) return null;
@@ -45,40 +52,33 @@ function toCandidate(
   };
 }
 
-// Null when the network failed to answer, as opposed to finding nothing.
-async function searchNetwork(
+export async function searchHafasNetwork(
   network: Network,
   query: string,
   tokens: string[],
-): Promise<RawCandidate[] | null> {
-  try {
-    const places = await withTimeout(
-      clientFor(network.id).locations(query, {
-        results: RESULTS_PER_NETWORK,
-        stops: true,
-        addresses: false,
-        poi: false,
-        linesOfStops: false,
-      }),
-      SEARCH_TIMEOUT_MS,
-    );
-    return places.flatMap((place, rank) => toCandidate(network, place, rank, tokens) ?? []);
-  } catch (err) {
-    // One network being slow or down shouldn't empty the search.
-    console.warn(`[search] ${network.id} failed:`, err instanceof Error ? err.message : err);
-    return null;
-  }
+  signal?: AbortSignal,
+): Promise<RawHafasCandidate[]> {
+  const places = await withTimeout(
+    clientFor(network.id).locations(query, {
+      results: RESULTS_PER_NETWORK,
+      stops: true,
+      addresses: false,
+      poi: false,
+      linesOfStops: false,
+    }),
+    SEARCH_TIMEOUT_MS,
+    signal,
+  );
+  return places.flatMap((place, rank) => toCandidate(network, place, rank, tokens) ?? []);
 }
 
-// Candidate-gathering only, stopping short of the final cap and mapping to
-// StationSearchResult: ../search.ts needs raw candidates (with coordinates
-// and matchesQuery, not yet cut down to the matching-or-all pool) to combine
-// fairly with EFA's before either decision is made.
-export async function searchHafasCandidates(query: string): Promise<Candidate[]> {
-  const tokens = tokenize(query);
-  const perNetwork = await Promise.all(NETWORKS.map((network) => searchNetwork(network, query, tokens)));
-  const answered = new Set(NETWORKS.filter((_, i) => perNetwork[i] !== null).map((n) => n.id));
-  const all = perNetwork.flatMap((candidates) => candidates ?? []);
+export function resolveHafasCandidates(
+  resultsByNetwork: ReadonlyMap<NetworkId, RawHafasCandidate[] | null>,
+): Candidate[] {
+  const answered = new Set(
+    NETWORKS.filter((n) => resultsByNetwork.get(n.id) != null).map((n) => n.id),
+  );
+  const all = NETWORKS.flatMap((n) => resultsByNetwork.get(n.id) ?? []);
 
   // Nearly every network also indexes the rest of the country, but outside
   // its own area only the rail stations — with thin or empty boards. So a
@@ -98,7 +98,7 @@ export async function searchHafasCandidates(query: string): Promise<Candidate[]>
         a.rank - b.rank,
     );
 
-  const kept: RawCandidate[] = [];
+  const kept: RawHafasCandidate[] = [];
   for (const candidate of candidates) {
     const duplicate = kept.some(
       (k) =>

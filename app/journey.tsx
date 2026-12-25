@@ -24,6 +24,7 @@ import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { addMinutes, formatDay, formatDuration, formatTime } from '@/lib/time';
 import { useJourneys, type JourneySearch } from '@/lib/useJourneys';
 import { useNow } from '@/lib/useNow';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useTheme } from '@/lib/useTheme';
 import type { Journey, JourneyLeg } from '@/types';
 
@@ -73,6 +74,7 @@ function JourneyDetail({ id, search }: { id: string; search: JourneySearch }) {
   // The same search the list ran, so the connection is in the cache already
   // and its delays and platforms keep updating while this screen is open.
   const { query, journeys } = useJourneys(search, isFocused);
+  const { refreshing, onRefresh } = usePullToRefresh(query.refetch, query.fetchStatus === 'paused');
   const found = journeys.find((journey) => journey.id === id);
 
   // A search from "now" moves on: once the connection has left, it drops out
@@ -125,8 +127,8 @@ function JourneyDetail({ id, search }: { id: string; search: JourneySearch }) {
           scrollIndicatorInsets={{ bottom: insets.bottom }}
           refreshControl={
             <RefreshControl
-              refreshing={query.isRefetching}
-              onRefresh={() => query.refetch()}
+              refreshing={refreshing}
+              onRefresh={onRefresh}
               colors={[colors.primary]}
               tintColor={colors.primary}
             />

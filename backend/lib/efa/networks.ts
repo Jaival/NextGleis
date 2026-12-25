@@ -25,7 +25,12 @@ export type EfaNetwork = {
 };
 
 export const EFA_NETWORKS: readonly EfaNetwork[] = [
-  { id: 'vvs', label: 'VVS', endpoint: 'https://www3.vvs.de/vvs/', regions: [[48.499, 8.746, 49.078, 9.941]] },
+  {
+    id: 'vvs',
+    label: 'VVS',
+    endpoint: 'https://www3.vvs.de/vvs/',
+    regions: [[48.499, 8.746, 49.078, 9.941]],
+  },
   {
     id: 'kvv',
     label: 'KVV',
@@ -38,7 +43,12 @@ export const EFA_NETWORKS: readonly EfaNetwork[] = [
     endpoint: 'https://efa.mvv-muenchen.de/mobile/',
     regions: [[47.739, 10.976, 48.648, 12.278]],
   },
-  { id: 'vgn', label: 'VGN', endpoint: 'https://efa.vgn.de/vgn/', regions: [[48.858, 10.039, 50.236, 12.123]] },
+  {
+    id: 'vgn',
+    label: 'VGN',
+    endpoint: 'https://efa.vgn.de/vgn/',
+    regions: [[48.858, 10.039, 50.236, 12.123]],
+  },
 ];
 
 const byId = new Map(EFA_NETWORKS.map((network) => [network.id, network]));

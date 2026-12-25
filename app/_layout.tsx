@@ -19,6 +19,7 @@ import { useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { useNavigationTheme } from '@/lib/navigationTheme';
 import { setupNetworkStatusForQueries } from '@/lib/network';
 import { queryClient } from '@/lib/queryClient';
+import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { SKIN_FONTS } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
@@ -60,17 +61,23 @@ function RootLayout() {
 
   const favoritesHydrated = useFavoritesStore((s) => s.hydrated);
   const routesHydrated = useFavoriteRoutesStore((s) => s.hydrated);
+  const recentStopsHydrated = useRecentStopsStore((s) => s.hydrated);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   // The Anzeiger and Netzplan font files. Loaded whatever the skin, so
   // switching in Settings is instant; a failed load leaves a skin on the system
   // font.
   const [fontsLoaded, fontError] = useFonts(SKIN_FONTS);
   const hydrated =
-    favoritesHydrated && routesHydrated && settingsHydrated && (fontsLoaded || !!fontError);
+    favoritesHydrated &&
+    routesHydrated &&
+    recentStopsHydrated &&
+    settingsHydrated &&
+    (fontsLoaded || !!fontError);
 
   useEffect(() => {
     useFavoritesStore.getState().hydrate();
     useFavoriteRoutesStore.getState().hydrate();
+    useRecentStopsStore.getState().hydrate();
     useSettingsStore.getState().hydrate();
   }, []);
 

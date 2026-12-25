@@ -30,7 +30,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { LoadMoreButton } from '@/components/LoadMoreButton';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { getArrivals, getBoard } from '@/lib/api';
+import { ApiError, getArrivals, getBoard } from '@/lib/api';
 import { toggleDirection, useFavoritesStore } from '@/lib/favoritesStore';
 import { tap } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
@@ -39,7 +39,9 @@ import { useSettingsStore } from '@/lib/settingsStore';
 import { duration, easing, spring } from '@/lib/motion';
 import { boardWarnings } from '@/lib/notices';
 import { spacing, type Theme } from '@/lib/theme';
+import { supportsArrivals } from '@/lib/stopId';
 import { useNow } from '@/lib/useNow';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useTheme } from '@/lib/useTheme';
 import type { ArrivalRow, DepartureRow, HiddenDirection } from '@/types';
 
@@ -106,11 +108,12 @@ export default function BoardScreen() {
   const isFocused = useIsFocused();
   // One clock for every row's countdown.
   const now = useNow(isFocused);
+  const arrivalsSupported = supportsArrivals(evaNo);
   const {
     data,
+    error,
     isLoading,
     isError,
-    isRefetching,
     refetch,
     fetchStatus,
     hasNextPage,
@@ -129,12 +132,19 @@ export default function BoardScreen() {
       // whose sources can't look ahead), has nothing later to offer.
       return next && next > (lastParam ?? '') ? next : undefined;
     },
+    enabled: Boolean(evaNo) && (mode === 'departures' || arrivalsSupported),
     // A board under the trip screen (or after leaving it) shouldn't keep
     // polling; on return it refetches once if stale.
     subscribed: isFocused,
     refetchInterval: 30_000,
   });
   const isOffline = fetchStatus === 'paused';
+  const arrivalsUnavailable =
+    mode === 'arrivals' &&
+    (!arrivalsSupported || (error instanceof ApiError && error.status === 404));
+  // Ignore pulls while a later page is loading (a refetch would cancel it via
+  // TanStack's cancelRefetch) or while offline.
+  const { refreshing, onRefresh } = usePullToRefresh(refetch, isFetchingNextPage || isOffline);
   const merged = useMemo(() => mergePages(data?.pages ?? []), [data]);
 
   // Deutschlandticket mode drops long-distance trains before anything else,
@@ -278,7 +288,7 @@ export default function BoardScreen() {
         />
       </View>
 
-      {lines.length > 0 ? (
+      {!arrivalsUnavailable && lines.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -313,7 +323,14 @@ export default function BoardScreen() {
         </ScrollView>
       ) : null}
 
-      {isLoading && isOffline ? (
+      {arrivalsUnavailable ? (
+        <EmptyState
+          fill
+          icon="information-circle-outline"
+          title={t('board.arrivalsUnavailableTitle')}
+          message={t('board.arrivalsUnavailableMessage')}
+        />
+      ) : isLoading && isOffline ? (
         <EmptyState
           fill
           icon="cloud-offline-outline"
@@ -376,13 +393,8 @@ export default function BoardScreen() {
           scrollIndicatorInsets={{ bottom: insets.bottom }}
           refreshControl={
             <RefreshControl
-              // isRefetching also covers a page being added, which has its own
-              // spinner on the button. A refetch would cancel that page load
-              // (TanStack's cancelRefetch), so a pull during one is ignored.
-              refreshing={isRefetching && !isFetchingNextPage}
-              onRefresh={() => {
-                if (!isFetchingNextPage) refetch();
-              }}
+              refreshing={refreshing}
+              onRefresh={onRefresh}
               colors={[colors.primary]}
               tintColor={colors.primary}
             />

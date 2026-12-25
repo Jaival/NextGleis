@@ -18,8 +18,14 @@ describe('berlinWallClock', () => {
 
 describe('fromBerlinWallClock', () => {
   it('reads a summer and a winter time', () => {
-    assert.equal(fromBerlinWallClock('2026-07-01T12:00')?.toISOString(), '2026-07-01T10:00:00.000Z');
-    assert.equal(fromBerlinWallClock('2026-12-01T11:00:00')?.toISOString(), '2026-12-01T10:00:00.000Z');
+    assert.equal(
+      fromBerlinWallClock('2026-07-01T12:00')?.toISOString(),
+      '2026-07-01T10:00:00.000Z',
+    );
+    assert.equal(
+      fromBerlinWallClock('2026-12-01T11:00:00')?.toISOString(),
+      '2026-12-01T10:00:00.000Z',
+    );
   });
 
   it('round-trips with berlinWallClock on both sides of the autumn change', () => {

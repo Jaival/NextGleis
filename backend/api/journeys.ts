@@ -1,8 +1,20 @@
 import { cached } from '../lib/cache.js';
-import { findJourneys, parsePageRef, type JourneyQuery } from '../lib/hafas/journeys.js';
-import { resolveStopId } from '../lib/hafas/resolve.js';
-import { parseStopId } from '../lib/hafas/stopId.js';
-import { cacheOnCdn, queryParam, sendError, type ApiRequest, type ApiResponse } from '../lib/http.js';
+import type { Coordinates } from '../lib/hafas/geo.js';
+import {
+  findJourneys,
+  parsePageRef,
+  type JourneyEndpoint,
+  type JourneyQuery,
+} from '../lib/hafas/journeys.js';
+import { resolveEva, roundCoordKey } from '../lib/hafas/resolve.js';
+import {
+  apiHandler,
+  cacheOnCdn,
+  parseOptionalCoordinates,
+  queryParam,
+  type ApiRequest,
+} from '../lib/http.js';
+import { parseStopId, type ParsedStopId } from '../lib/stopId.js';
 
 // A cross-country search can try two networks, each after matching both stops
 // up in it, and a single upstream routing call alone took ~7.6s in testing.
@@ -31,7 +43,17 @@ function readQuery(req: ApiRequest): JourneyQuery | null {
   return { when: instant, arrival };
 }
 
+async function toEndpoint(
+  parsed: ParsedStopId,
+  coordinates: Coordinates | undefined,
+): Promise<JourneyEndpoint> {
+  if (parsed.kind === 'efa') return { kind: 'efa', ref: parsed.ref, coordinates };
+  const ref = parsed.kind === 'eva' ? await resolveEva(parsed.eva) : parsed.ref;
+  return { kind: 'hafas', ref, coordinates };
+}
+
 // GET /api/journeys?from=<stop id>&to=<stop id>
+//   [&fromLat=<lat>&fromLon=<lon>] [&toLat=<lat>&toLon=<lon>]
 //   [&when=<ISO 8601 instant>[&arrival=1]] | [&earlier=<ref>] | [&later=<ref>]
 //   [&regional=1] [&paged=1]
 //
@@ -41,9 +63,7 @@ function readQuery(req: ApiRequest): JourneyQuery | null {
 // Without `paged=1` the response is the bare Journey[] that app versions from
 // before earlier/later connections expect. With it, it's a JourneyPage that
 // also carries the refs for the connections around it.
-export default async function handler(req: ApiRequest, res: ApiResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-
+export default apiHandler(async (req, res) => {
   const fromId = queryParam(req, 'from');
   const toId = queryParam(req, 'to');
   const from = fromId ? parseStopId(fromId) : null;
@@ -57,11 +77,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(400).json({ error: 'Malformed "when" / "arrival" / "earlier" / "later"' });
     return;
   }
+  const fromCoords = parseOptionalCoordinates(req, 'fromLat', 'fromLon');
+  const toCoords = parseOptionalCoordinates(req, 'toLat', 'toLon');
+  if (fromCoords === null || toCoords === null) {
+    res.status(400).json({ error: 'Malformed coordinate parameters' });
+    return;
+  }
 
   const regionalOnly = queryParam(req, 'regional') === '1';
+  const fromKey = fromCoords ? `${fromId}@${roundCoordKey(fromCoords)}` : fromId;
+  const toKey = toCoords ? `${toId}@${roundCoordKey(toCoords)}` : toId;
   const key = [
     'journeys',
-    `${fromId}>${toId}`,
+    `${fromKey}>${toKey}`,
     queryParam(req, 'when') ?? '',
     queryParam(req, 'arrival') === '1' ? 'arr' : 'dep',
     queryParam(req, 'earlier') ?? '',
@@ -69,14 +97,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     regionalOnly ? 'regional' : 'all',
   ].join('|');
 
-  try {
-    const page = await cached(key, 60_000, async () => {
-      const [origin, destination] = await Promise.all([resolveStopId(from), resolveStopId(to)]);
-      return findJourneys(origin, destination, query, { regionalOnly });
-    });
-    cacheOnCdn(res, 60);
-    res.status(200).json(queryParam(req, 'paged') === '1' ? page : page.journeys);
-  } catch (err) {
-    sendError(res, err);
-  }
-}
+  const page = await cached(key, 60_000, async () => {
+    const [origin, destination] = await Promise.all([
+      toEndpoint(from, fromCoords),
+      toEndpoint(to, toCoords),
+    ]);
+    return findJourneys(origin, destination, query, { regionalOnly });
+  });
+  cacheOnCdn(res, 60);
+  res.status(200).json(queryParam(req, 'paged') === '1' ? page : page.journeys);
+});

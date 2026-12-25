@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
-import { cached, MAX_ENTRIES } from '../lib/cache.js';
+import { cached, clearCache, MAX_ENTRIES } from '../lib/cache.js';
+import { setClock } from '../lib/clock.js';
 
 describe('cached', () => {
   afterEach(() => {
     mock.timers.reset();
+    setClock(null);
+    clearCache();
   });
 
   it('runs compute once for concurrent calls with the same key', async () => {
@@ -66,5 +69,65 @@ describe('cached', () => {
       return 0;
     });
     assert.equal(ran, true);
+  });
+
+  it('expires entries according to an injected clock and resets via clearCache', async () => {
+    let currentTime = 1_000;
+    setClock(() => currentTime);
+    let calls = 0;
+    const compute = async () => ++calls;
+
+    assert.equal(await cached('clock-key', 500, compute), 1);
+    currentTime = 1_499;
+    assert.equal(await cached('clock-key', 500, compute), 1);
+
+    currentTime = 1_500;
+    assert.equal(await cached('clock-key', 500, compute), 2);
+
+    clearCache();
+    assert.equal(await cached('clock-key', 500, compute), 3);
+  });
+
+  it('shares one in-flight computation across concurrent callers when ttlMs is a function', async () => {
+    let currentTime = 10_000;
+    setClock(() => currentTime);
+    let calls = 0;
+    let release: (() => void) | undefined;
+
+    const compute = () => {
+      calls += 1;
+      return new Promise<{ partial: boolean; count: number }>((resolve) => {
+        release = () => resolve({ partial: true, count: calls });
+      });
+    };
+
+    const ttlFn = (v: { partial: boolean }) => (v.partial ? 30_000 : 300_000);
+    const pending = Promise.all([
+      cached('dyn-key', ttlFn, compute),
+      cached('dyn-key', ttlFn, compute),
+      cached('dyn-key', ttlFn, compute),
+    ]);
+
+    // `cached` starts compute via Promise.resolve().then(compute); wait a tick.
+    await Promise.resolve();
+    assert.equal(calls, 1);
+    release!();
+    const results = await pending;
+    assert.deepEqual(
+      results.map((r) => r.count),
+      [1, 1, 1],
+    );
+
+    // Still cached before the resolved dynamic TTL expires, then recomputes after.
+    currentTime = 39_999;
+    assert.equal(
+      (await cached('dyn-key', ttlFn, async () => ({ partial: false, count: 2 }))).count,
+      1,
+    );
+    currentTime = 40_000;
+    assert.equal(
+      (await cached('dyn-key', ttlFn, async () => ({ partial: false, count: 2 }))).count,
+      2,
+    );
   });
 });

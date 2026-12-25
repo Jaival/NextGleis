@@ -14,6 +14,7 @@ import { useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { useFavoritesStore } from '@/lib/favoritesStore';
 import { useT } from '@/lib/i18n';
 import { duration, easing } from '@/lib/motion';
+import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { moveItem } from '@/lib/reorder';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme } from '@/lib/theme';
@@ -53,6 +54,7 @@ export default function HomeScreen() {
   const favoriteRoutes = useFavoriteRoutesStore((s) => s.favoriteRoutes);
   const removeFavoriteRoute = useFavoriteRoutesStore((s) => s.removeFavoriteRoute);
   const reorderFavoriteRoutes = useFavoriteRoutesStore((s) => s.reorderFavoriteRoutes);
+  const addRecentStop = useRecentStopsStore((s) => s.addRecentStop);
 
   // Typing in the search field swaps the favourites for matching stops; a
   // stop's board is one tap from there, so it needs no tab of its own.
@@ -101,6 +103,12 @@ export default function HomeScreen() {
         fromName: route.fromName,
         toEva: route.toEva,
         toName: route.toName,
+        ...(route.fromLat !== undefined && route.fromLon !== undefined
+          ? { fromLat: String(route.fromLat), fromLon: String(route.fromLon) }
+          : {}),
+        ...(route.toLat !== undefined && route.toLon !== undefined
+          ? { toLat: String(route.toLat), toLon: String(route.toLon) }
+          : {}),
         // The timestamp makes reopening the same saved route count as a new
         // request, so it replaces edits made on the Routes screen.
         opened: String(Date.now()),
@@ -149,7 +157,17 @@ export default function HomeScreen() {
       {searching ? (
         <StationSearchResults
           search={search}
-          onSelect={(station) => openBoard(station.evaNo, station.name)}
+          onSelect={(station) => {
+            void addRecentStop({
+              evaNo: station.evaNo,
+              name: station.name,
+              ...(station.network ? { network: station.network } : {}),
+              ...(station.latitude !== undefined && station.longitude !== undefined
+                ? { latitude: station.latitude, longitude: station.longitude }
+                : {}),
+            });
+            openBoard(station.evaNo, station.name);
+          }}
           idleTitle={t('search.idleTitle')}
           idleMessage={t('search.idleMessage')}
         />

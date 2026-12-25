@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,23 +23,40 @@ import { SignHeader } from '@/components/SignHeader';
 import { StationSearchResults } from '@/components/StationSearchResults';
 import { TripTimeSheet, type TripTime } from '@/components/TripTimeSheet';
 import { routeId, useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
+import { useFavoritesStore } from '@/lib/favoritesStore';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
 import { findNearestStop, LocationUnavailableError } from '@/lib/location';
+import { filterRecentExcludingFavorites } from '@/lib/recentStops';
+import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { formatClock, formatDay } from '@/lib/time';
 import { useJourneys } from '@/lib/useJourneys';
 import { useNearbyStops } from '@/lib/useNearbyStops';
 import { useNow } from '@/lib/useNow';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useStationSearch } from '@/lib/useStationSearch';
 import { useTheme } from '@/lib/useTheme';
-import type { Journey, Language, NearbyStop, StationSearchResult } from '@/types';
+import type {
+  FavoriteStation,
+  Journey,
+  Language,
+  NearbyStop,
+  RecentStop,
+  StationSearchResult,
+} from '@/types';
 
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createStyles>;
 // `distance` is set only when the stop was picked from the user's location.
-type Stop = { id: string; name: string; distance?: number };
+type Stop = {
+  id: string;
+  name: string;
+  distance?: number;
+  latitude?: number;
+  longitude?: number;
+};
 type LocateState = 'idle' | 'locating' | 'denied' | 'blocked' | 'noStops' | 'error';
 type End = 'from' | 'to';
 
@@ -66,19 +83,42 @@ function endLabels(end: End, t: Translate): { title: string; placeholder: string
     : { title: t('routes.to'), placeholder: t('routes.toPlaceholder'), role: t('routes.toRole') };
 }
 
+function parseCoordParam(
+  rawLat: string | undefined,
+  rawLon: string | undefined,
+): { latitude: number; longitude: number } | undefined {
+  if (rawLat === undefined || rawLon === undefined) return undefined;
+  const latitude = Number(rawLat);
+  const longitude = Number(rawLon);
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180
+  ) {
+    return undefined;
+  }
+  return { latitude, longitude };
+}
+
 export default function RoutesScreen() {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
   const t = useT();
   const language = useLanguage();
-  const { fromEva, fromName, toEva, toName, opened } = useLocalSearchParams<{
-    fromEva?: string;
-    fromName?: string;
-    toEva?: string;
-    toName?: string;
-    opened?: string;
-  }>();
+  const { fromEva, fromName, fromLat, fromLon, toEva, toName, toLat, toLon, opened } =
+    useLocalSearchParams<{
+      fromEva?: string;
+      fromName?: string;
+      fromLat?: string;
+      fromLon?: string;
+      toEva?: string;
+      toName?: string;
+      toLat?: string;
+      toLon?: string;
+      opened?: string;
+    }>();
 
   const [from, setFrom] = useState<Stop | null>(null);
   const [to, setTo] = useState<Stop | null>(null);
@@ -98,8 +138,11 @@ export default function RoutesScreen() {
   const [appliedParams, setAppliedParams] = useState<string | null>(null);
   if (paramsKey && paramsKey !== appliedParams && fromEva && fromName && toEva && toName) {
     setAppliedParams(paramsKey);
-    setFrom({ id: fromEva, name: fromName });
-    setTo({ id: toEva, name: toName });
+    const parsedFromCoords = parseCoordParam(fromLat, fromLon);
+    const parsedToCoords = parseCoordParam(toLat, toLon);
+    setFrom({ id: fromEva, name: fromName, ...parsedFromCoords });
+    setTo({ id: toEva, name: toName, ...parsedToCoords });
+    setTripTime(LEAVE_NOW);
     setEditing(null);
   }
 
@@ -127,13 +170,36 @@ export default function RoutesScreen() {
   const addFavoriteRoute = useFavoriteRoutesStore((s) => s.addFavoriteRoute);
   const removeFavoriteRoute = useFavoriteRoutesStore((s) => s.removeFavoriteRoute);
 
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const favoriteStops = useMemo(
+    () => [...favorites].sort((a, b) => a.order - b.order),
+    [favorites],
+  );
+  const recentStops = useRecentStopsStore((s) => s.recentStops);
+  const addRecentStop = useRecentStopsStore((s) => s.addRecentStop);
+  const recentShortcuts = useMemo(
+    () => filterRecentExcludingFavorites(recentStops, favoriteStops),
+    [recentStops, favoriteStops],
+  );
+
   const toggleSaved = () => {
     if (!from || !to) return;
     tap.light();
     if (saved) {
       removeFavoriteRoute(routeId(from.id, to.id));
     } else {
-      addFavoriteRoute({ fromEva: from.id, fromName: from.name, toEva: to.id, toName: to.name });
+      addFavoriteRoute({
+        fromEva: from.id,
+        fromName: from.name,
+        toEva: to.id,
+        toName: to.name,
+        ...(from.latitude !== undefined && from.longitude !== undefined
+          ? { fromLat: from.latitude, fromLon: from.longitude }
+          : {}),
+        ...(to.latitude !== undefined && to.longitude !== undefined
+          ? { toLat: to.latitude, toLon: to.longitude }
+          : {}),
+      });
     }
   };
 
@@ -154,7 +220,31 @@ export default function RoutesScreen() {
     stopEditing();
   };
 
-  const pick = (station: StationSearchResult) => setEnd({ id: station.evaNo, name: station.name });
+  const pick = (station: StationSearchResult) => {
+    const coords =
+      station.latitude !== undefined && station.longitude !== undefined
+        ? { latitude: station.latitude, longitude: station.longitude }
+        : {};
+    void addRecentStop({
+      evaNo: station.evaNo,
+      name: station.name,
+      ...(station.network ? { network: station.network } : {}),
+      ...coords,
+    });
+    setEnd({ id: station.evaNo, name: station.name, ...coords });
+  };
+
+  const pickShortcut = (stop: RecentStop) => {
+    tap.light();
+    void addRecentStop(stop);
+    setEnd({
+      id: stop.evaNo,
+      name: stop.name,
+      ...(stop.latitude !== undefined && stop.longitude !== undefined
+        ? { latitude: stop.latitude, longitude: stop.longitude }
+        : {}),
+    });
+  };
 
   const swap = () => {
     tap.light();
@@ -294,13 +384,28 @@ export default function RoutesScreen() {
           {nearby.locationEnabled && search.tooShort ? (
             <CurrentLocationRow onLocated={setEnd} styles={styles} colors={colors} />
           ) : null}
-          <StationSearchResults
-            search={search}
-            onSelect={pick}
-            idleTitle={editing === 'from' ? t('routes.chooseStart') : t('routes.chooseDestination')}
-            idleMessage={t('routes.idleMessage')}
-            itemLabel={(station) => t('routes.chooseAs', station.name, endLabels(editing, t).role)}
-          />
+          {search.tooShort && (favoriteStops.length > 0 || recentShortcuts.length > 0) ? (
+            <StopPickerShortcuts
+              favorites={favoriteStops}
+              recent={recentShortcuts}
+              role={endLabels(editing, t).role}
+              onSelect={pickShortcut}
+              styles={styles}
+              colors={colors}
+            />
+          ) : (
+            <StationSearchResults
+              search={search}
+              onSelect={pick}
+              idleTitle={
+                editing === 'from' ? t('routes.chooseStart') : t('routes.chooseDestination')
+              }
+              idleMessage={t('routes.idleMessage')}
+              itemLabel={(station) =>
+                t('routes.chooseAs', station.name, endLabels(editing, t).role)
+              }
+            />
+          )}
         </View>
       ) : !from || !to ? (
         savedRoutes.length > 0 ? (
@@ -313,8 +418,20 @@ export default function RoutesScreen() {
                 key={route.id}
                 onPress={() => {
                   tap.light();
-                  setFrom({ id: route.fromEva, name: route.fromName });
-                  setTo({ id: route.toEva, name: route.toName });
+                  setFrom({
+                    id: route.fromEva,
+                    name: route.fromName,
+                    ...(route.fromLat !== undefined && route.fromLon !== undefined
+                      ? { latitude: route.fromLat, longitude: route.fromLon }
+                      : {}),
+                  });
+                  setTo({
+                    id: route.toEva,
+                    name: route.toName,
+                    ...(route.toLat !== undefined && route.toLon !== undefined
+                      ? { latitude: route.toLat, longitude: route.toLon }
+                      : {}),
+                  });
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={t(
@@ -375,7 +492,14 @@ export default function RoutesScreen() {
 }
 
 function nearbyToStop(stop: NearbyStop): Stop {
-  return { id: stop.evaNo, name: stop.name, distance: stop.distance };
+  return {
+    id: stop.evaNo,
+    name: stop.name,
+    distance: stop.distance,
+    ...(stop.latitude !== undefined && stop.longitude !== undefined
+      ? { latitude: stop.latitude, longitude: stop.longitude }
+      : {}),
+  };
 }
 
 // Resolves "where I am" to the closest stop, since routes are planned between
@@ -439,6 +563,89 @@ function CurrentLocationRow({
         <Text style={[styles.endTitle, failed && styles.locateError]}>{hint}</Text>
       </View>
     </Pressable>
+  );
+}
+
+function StopPickerShortcuts({
+  favorites,
+  recent,
+  role,
+  onSelect,
+  styles,
+  colors,
+}: {
+  favorites: readonly FavoriteStation[];
+  recent: readonly RecentStop[];
+  role: string;
+  onSelect: (stop: RecentStop) => void;
+  styles: Styles;
+  colors: Colors;
+}) {
+  const t = useT();
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.shortcuts}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
+      {favorites.length > 0 ? (
+        <View style={styles.shortcutSection}>
+          <Text accessibilityRole="header" style={styles.savedTitle}>
+            {t('routes.favoriteStops')}
+          </Text>
+          <View style={styles.shortcutCard}>
+            {favorites.map((station, index) => (
+              <Fragment key={station.evaNo}>
+                {index > 0 ? <View style={styles.divider} /> : null}
+                <Pressable
+                  onPress={() => onSelect({ evaNo: station.evaNo, name: station.name })}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('routes.chooseAs', station.name, role)}
+                  style={({ pressed }) => [styles.shortcutRow, pressed && styles.endRowPressed]}
+                >
+                  <Ionicons name="star" size={16} color={colors.primary} />
+                  <Text style={[styles.endName, styles.fill]} numberOfLines={1}>
+                    {station.name}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+                </Pressable>
+              </Fragment>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {recent.length > 0 ? (
+        <View style={styles.shortcutSection}>
+          <Text accessibilityRole="header" style={styles.savedTitle}>
+            {t('routes.recentStops')}
+          </Text>
+          <View style={styles.shortcutCard}>
+            {recent.map((stop, index) => (
+              <Fragment key={stop.evaNo}>
+                {index > 0 ? <View style={styles.divider} /> : null}
+                <Pressable
+                  onPress={() => onSelect(stop)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('routes.chooseAs', stop.name, role)}
+                  style={({ pressed }) => [styles.shortcutRow, pressed && styles.endRowPressed]}
+                >
+                  <Ionicons name="time-outline" size={16} color={colors.mutedForeground} />
+                  <View style={styles.fill}>
+                    <Text style={styles.endName} numberOfLines={1}>
+                      {stop.name}
+                    </Text>
+                    {stop.network ? <Text style={styles.endTitle}>{stop.network}</Text> : null}
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
+                </Pressable>
+              </Fragment>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </ScrollView>
   );
 }
 
@@ -506,8 +713,24 @@ function JourneyList({
   const t = useT();
   const isFocused = useIsFocused();
   const now = useNow(isFocused);
+  const fromCoords =
+    from.latitude !== undefined && from.longitude !== undefined
+      ? { latitude: from.latitude, longitude: from.longitude }
+      : undefined;
+  const toCoords =
+    to.latitude !== undefined && to.longitude !== undefined
+      ? { latitude: to.latitude, longitude: to.longitude }
+      : undefined;
   const { query, journeys } = useJourneys(
-    { fromId: from.id, toId: to.id, when: time.when, arrival: time.arrival, regionalOnly },
+    {
+      fromId: from.id,
+      toId: to.id,
+      when: time.when,
+      arrival: time.arrival,
+      regionalOnly,
+      fromCoords,
+      toCoords,
+    },
     // The Routes tab stays mounted while another tab or screen is open; don't
     // poll then.
     isFocused,
@@ -515,7 +738,6 @@ function JourneyList({
   const {
     isLoading,
     isError,
-    isRefetching,
     refetch,
     fetchStatus,
     hasPreviousPage,
@@ -552,6 +774,9 @@ function JourneyList({
   // Starting one page fetch cancels the other, so a quick tap on "Earlier"
   // would silently drop a "Later" still loading: one at a time.
   const fetchingPage = isFetchingPreviousPage || isFetchingNextPage;
+  // Ignore pulls while a page is loading (a refetch would cancel it via
+  // TanStack's cancelRefetch) or while offline.
+  const { refreshing, onRefresh } = usePullToRefresh(refetch, fetchingPage || isOffline);
 
   if (isLoading) {
     return isOffline ? (
@@ -576,13 +801,8 @@ function JourneyList({
       contentContainerStyle={styles.list}
       refreshControl={
         <RefreshControl
-          // isRefetching is also true while a page is added; that has its own
-          // spinner on the button. A refetch would cancel that page load
-          // (TanStack's cancelRefetch), so a pull during one is ignored.
-          refreshing={isRefetching && !isFetchingPreviousPage && !isFetchingNextPage}
-          onRefresh={() => {
-            if (!fetchingPage) refetch();
-          }}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           colors={[colors.primary]}
           tintColor={colors.primary}
         />
@@ -713,6 +933,28 @@ function createStyles({ colors, type, radii }: Theme) {
     },
     locateTitle: { ...type.subheadMedium, color: colors.foreground },
     locateError: { color: colors.cancelled },
+    shortcuts: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xxl,
+      gap: spacing.lg,
+    },
+    shortcutSection: { gap: spacing.xs },
+    shortcutCard: {
+      backgroundColor: colors.card,
+      borderRadius: radii.lg,
+      borderCurve: 'continuous',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+      overflow: 'hidden',
+    },
+    shortcutRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.md,
+    },
     optionsRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',

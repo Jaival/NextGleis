@@ -71,7 +71,10 @@ describe('classifyService', () => {
   it('decides DB from the operator', () => {
     assert.equal(classifyService({ category: 'RE', operator: 'DB Regio AG' }), 'db');
     assert.equal(classifyService({ category: 'S', operator: 'S-Bahn Berlin GmbH' }), 'db');
-    assert.equal(classifyService({ category: 'RE', operator: 'Go-Ahead Baden-Württemberg' }), 'rail');
+    assert.equal(
+      classifyService({ category: 'RE', operator: 'Go-Ahead Baden-Württemberg' }),
+      'rail',
+    );
   });
 
   it('counts ICE, IC and EC as DB when the operator is missing', () => {
