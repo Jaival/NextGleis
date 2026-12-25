@@ -10,8 +10,8 @@ import { PRIVACY_POLICY_URL } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { useLocationPermission } from '@/lib/location';
 import { useSettingsStore } from '@/lib/settingsStore';
-import { SKINS } from '@/lib/palettes';
-import { skinSwatch, spacing, type Theme, type ThemeColors } from '@/lib/theme';
+import { COLOR_FAMILIES, COLOR_STRENGTHS, SKINS } from '@/lib/palettes';
+import { familySwatch, FONT_PAIRS, spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 
 type Styles = ReturnType<typeof createStyles>;
@@ -83,6 +83,12 @@ export default function SettingsScreen() {
   const setThemeMode = useSettingsStore((s) => s.setThemeMode);
   const skin = useSettingsStore((s) => s.skin);
   const setSkin = useSettingsStore((s) => s.setSkin);
+  const colorFamily = useSettingsStore((s) => s.colorFamily);
+  const setColorFamily = useSettingsStore((s) => s.setColorFamily);
+  const colorStrength = useSettingsStore((s) => s.colorStrength);
+  const setColorStrength = useSettingsStore((s) => s.setColorStrength);
+  const fontPair = useSettingsStore((s) => s.fontPair);
+  const setFontPair = useSettingsStore((s) => s.setFontPair);
   const highContrast = useSettingsStore((s) => s.highContrast);
   const setHighContrast = useSettingsStore((s) => s.setHighContrast);
   const language = useSettingsStore((s) => s.language);
@@ -124,24 +130,37 @@ export default function SettingsScreen() {
         >
           <View style={styles.cardBody}>
             <Text style={styles.fieldLabel}>{t('settings.skin')}</Text>
+            <SegmentedControl
+              accessibilityLabel={t('settings.skin')}
+              value={skin}
+              onChange={setSkin}
+              options={SKINS.map((value) => ({ value, label: t(`settings.skin.${value}`) }))}
+            />
+            <Text style={styles.paragraph}>{t(`settings.skin.${skin}Text`)}</Text>
+
+            <Text style={styles.fieldLabel}>{t('settings.colors')}</Text>
             <View style={styles.swatches} accessibilityRole="radiogroup">
-              {SKINS.map((name) => {
-                const swatch = skinSwatch(name, theme.isDark);
-                const selected = name === skin;
+              {COLOR_FAMILIES.map((name) => {
+                const swatch = familySwatch(
+                  { skin, colorFamily: name, colorStrength },
+                  theme.isDark,
+                );
+                const selected = name === colorFamily;
                 return (
                   <Pressable
                     key={name}
-                    onPress={() => setSkin(name)}
+                    onPress={() => setColorFamily(name)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected, checked: selected }}
-                    accessibilityLabel={t(`settings.skin.${name}`)}
+                    accessibilityLabel={t(`settings.colors.${name}`)}
                     style={styles.swatchItem}
                   >
-                    {/* Each swatch is a miniature of its skin: page colour
-                        behind, the platform sign and the highlight in front. */}
+                    {/* Each swatch is a miniature of its family: page colour
+                        behind, the platform sign, a line and the highlight. */}
                     <View style={[styles.swatchRing, selected && { borderColor: colors.primary }]}>
                       <View style={[styles.swatch, { backgroundColor: swatch.background }]}>
                         <View style={[styles.swatchSign, { backgroundColor: swatch.sign }]} />
+                        <View style={[styles.swatchDot, { backgroundColor: swatch.line }]} />
                         <View style={[styles.swatchDot, { backgroundColor: swatch.highlight }]} />
                       </View>
                     </View>
@@ -149,19 +168,36 @@ export default function SettingsScreen() {
                       style={[styles.swatchLabel, selected && styles.swatchLabelSelected]}
                       numberOfLines={1}
                     >
-                      {t(`settings.skin.${name}`)}
+                      {t(`settings.colors.${name}`)}
                     </Text>
                   </Pressable>
                 );
               })}
             </View>
-            <Text style={styles.paragraph}>{t(`settings.skin.${skin}Text`)}</Text>
+            <SegmentedControl
+              accessibilityLabel={t('settings.strength')}
+              value={colorStrength}
+              onChange={setColorStrength}
+              options={COLOR_STRENGTHS.map((value) => ({
+                value,
+                label: t(`settings.strength.${value}`),
+              }))}
+            />
 
+            <Text style={styles.fieldLabel}>{t('settings.fonts')}</Text>
+            <SegmentedControl
+              accessibilityLabel={t('settings.fonts')}
+              value={fontPair}
+              onChange={setFontPair}
+              options={FONT_PAIRS.map((value) => ({ value, label: t(`settings.fonts.${value}`) }))}
+            />
+
+            <Text style={styles.fieldLabel}>{t('settings.brightness')}</Text>
             {skin === 'anzeiger' ? (
               <Text style={styles.paragraph}>{t('settings.skinDarkOnly')}</Text>
             ) : (
               <SegmentedControl
-                accessibilityLabel={t('settings.appearance')}
+                accessibilityLabel={t('settings.brightness')}
                 value={themeMode}
                 onChange={setThemeMode}
                 options={[
@@ -182,7 +218,7 @@ export default function SettingsScreen() {
                 onValueChange={setHighContrast}
                 accessibilityLabel={t('settings.highContrast')}
                 trackColor={{ false: colors.input, true: colors.primary }}
-                thumbColor={colors.card}
+                thumbColor={highContrast ? colors.card : colors.mutedForeground}
               />
             </View>
           </View>
@@ -221,7 +257,7 @@ export default function SettingsScreen() {
               onValueChange={setDeutschlandticket}
               accessibilityLabel={t('settings.deutschlandticket')}
               trackColor={{ false: colors.input, true: colors.primary }}
-              thumbColor={colors.card}
+              thumbColor={deutschlandticket ? colors.card : colors.mutedForeground}
             />
           </View>
         </Card>
@@ -242,7 +278,7 @@ export default function SettingsScreen() {
               onValueChange={toggleLocation}
               accessibilityLabel={t('settings.useLocation')}
               trackColor={{ false: colors.input, true: colors.primary }}
-              thumbColor={colors.card}
+              thumbColor={locationEnabled ? colors.card : colors.mutedForeground}
             />
           </View>
           {locationEnabled && locationBlocked ? (
@@ -307,7 +343,7 @@ export default function SettingsScreen() {
               onValueChange={setDiagnosticsEnabled}
               accessibilityLabel={t('settings.diagnostics')}
               trackColor={{ false: colors.input, true: colors.primary }}
-              thumbColor={colors.card}
+              thumbColor={diagnosticsEnabled ? colors.card : colors.mutedForeground}
             />
           </View>
           <LinkRow
@@ -337,7 +373,6 @@ function createStyles({ colors, type, radii }: Theme) {
       borderCurve: 'continuous',
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-      boxShadow: colors.shadowCard,
       overflow: 'hidden',
     },
     cardHeader: {

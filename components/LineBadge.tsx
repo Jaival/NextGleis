@@ -7,9 +7,9 @@ import { useTheme } from '@/lib/useTheme';
 type Props = {
   line: string;
   compact?: boolean;
-  // The badge sits on `colors.highlight`. Anzeiger's cream badge is barely
-  // lighter than its amber highlight, so the badge gets an outline in the
-  // highlight's foreground.
+  // The badge sits on `colors.highlight`. Some badge fills are close to it (cream
+  // on orange in Ocean 1974), so the badge gets an outline in the highlight's
+  // foreground.
   onHighlight?: boolean;
 };
 

@@ -142,7 +142,6 @@ function createStyles({ colors, radii }: Theme) {
       borderCurve: 'continuous',
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-      boxShadow: colors.shadowCard,
       paddingRight: spacing.sm,
       // Clips the tile to the card's corners; padding lives on the content so
       // the tile can sit flush against the edge.

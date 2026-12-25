@@ -701,7 +701,6 @@ function createStyles({ colors, type, radii }: Theme) {
       borderCurve: 'continuous',
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
-      boxShadow: colors.shadowCard,
       overflow: 'hidden',
     },
     // The step the rider is on: the one yellow card on the screen. Every text

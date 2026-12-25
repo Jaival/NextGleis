@@ -80,7 +80,6 @@ function createStyles({ colors, type, radii }: Theme) {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.lg,
       gap: spacing.lg,
-      boxShadow: colors.shadowRaised,
       maxHeight: '85%',
     },
     header: {
