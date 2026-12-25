@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { FavoriteCard } from './FavoriteCard';
+import { RailCell } from './netzplan/RailCell';
 import { useT } from '@/lib/i18n';
 import { type Theme } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
@@ -12,12 +13,24 @@ type Props = {
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   onRemove: () => void;
+  // Its place in the list, which Netzplan draws as stops along one line.
+  isFirst: boolean;
+  isLast: boolean;
 };
 
-export function FavoriteStationCard({ favorite, onPress, onMoveUp, onMoveDown, onRemove }: Props) {
+export function FavoriteStationCard({
+  favorite,
+  onPress,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+  isFirst,
+  isLast,
+}: Props) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const t = useT();
+  const ink = { color: theme.colors.foreground };
   const hiddenLines = favorite.hiddenLines.length;
   const hiddenDirections = favorite.hiddenDirections?.length ?? 0;
   const filters = [
@@ -35,8 +48,13 @@ export function FavoriteStationCard({ favorite, onPress, onMoveUp, onMoveDown, o
       onMoveUp={onMoveUp}
       onMoveDown={onMoveDown}
       onRemove={onRemove}
+      lead={
+        theme.skin === 'netzplan' ? (
+          <RailCell above={isFirst ? undefined : ink} below={isLast ? undefined : ink} />
+        ) : undefined
+      }
     >
-      <Text style={styles.name} numberOfLines={1}>
+      <Text style={styles.name} numberOfLines={2}>
         {favorite.name}
       </Text>
       {filters ? <Text style={styles.meta}>{filters}</Text> : null}

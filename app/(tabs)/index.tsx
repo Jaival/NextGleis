@@ -22,7 +22,7 @@ import { nextSavedTrip } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme } from '@/lib/theme';
-import { formatWallDay } from '@/lib/time';
+import { formatTime, formatWallDate, formatWallDay } from '@/lib/time';
 import { useNow } from '@/lib/useNow';
 import { useStationSearch } from '@/lib/useStationSearch';
 import { useTheme } from '@/lib/useTheme';
@@ -48,6 +48,7 @@ let launchRevealed = false;
 export default function HomeScreen() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const netzplan = theme.skin === 'netzplan';
   const t = useT();
   const language = useLanguage();
   const onboarded = useSettingsStore((s) => s.onboarded);
@@ -69,11 +70,8 @@ export default function HomeScreen() {
   const searching = input.trim().length > 0;
   const search = useStationSearch(input, searching);
 
-  // The countdowns only tick while a card showing one is in view.
   const isFocused = useIsFocused();
-  const now = useNow(
-    isFocused && !searching && (favoriteRoutes.length > 0 || savedTrips.length > 0),
-  );
+  const now = useNow(isFocused);
   const nextTrip = nextSavedTrip(savedTrips, now);
 
   const [revealing, setRevealing] = useState(() => !launchRevealed);
@@ -154,7 +152,11 @@ export default function HomeScreen() {
   return (
     // The header owns the top inset.
     <ScreenContainer edges={[]}>
-      <SignHeader title="NextGleis" right={<SettingsButton />}>
+      <SignHeader
+        overline={netzplan ? `${formatWallDate(now, language)}, ${formatTime(now)}` : undefined}
+        title={netzplan ? t('home.whereTo') : formatTime(now)}
+        right={<SettingsButton />}
+      >
         <SearchField
           tone="header"
           value={input}
@@ -194,7 +196,7 @@ export default function HomeScreen() {
               count={0}
               styles={styles}
             >
-              <SavedTripCard trip={nextTrip} now={now} subscribed={isFocused} />
+              <SavedTripCard trip={nextTrip} now={now} subscribed={isFocused} asNext />
             </Section>
           ) : null}
 
@@ -218,7 +220,6 @@ export default function HomeScreen() {
                   entering={entering(index)}
                   exiting={CARD_OUT}
                   layout={REFLOW}
-                  style={styles.cardSlot}
                 >
                   <FavoriteStationCard
                     favorite={station}
@@ -230,6 +231,8 @@ export default function HomeScreen() {
                         : undefined
                     }
                     onRemove={() => removeFavorite(station.evaNo)}
+                    isFirst={index === 0}
+                    isLast={index === sortedStations.length - 1}
                   />
                 </Animated.View>
               ))
@@ -250,7 +253,7 @@ export default function HomeScreen() {
                   entering={entering(index)}
                   exiting={CARD_OUT}
                   layout={REFLOW}
-                  style={styles.cardSlot}
+                  style={netzplan && styles.routeSlot}
                 >
                   <FavoriteRouteCard
                     favorite={route}
@@ -306,21 +309,28 @@ function Section({
   );
 }
 
-function createStyles({ colors, type, radii }: Theme) {
+function createStyles({ skin, colors, type, radii }: Theme) {
+  const anzeiger = skin === 'anzeiger';
   return StyleSheet.create({
     scroll: { paddingTop: spacing.sm, paddingBottom: spacing.xxl, flexGrow: 1 },
-    section: { paddingHorizontal: spacing.lg, marginBottom: spacing.xl },
+    // Edge to edge in Anzeiger, like the lines of a display.
+    section: { paddingHorizontal: anzeiger ? 0 : spacing.lg, marginBottom: spacing.xl },
     sectionHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      marginBottom: spacing.md,
+      ...(anzeiger
+        ? {
+            paddingHorizontal: spacing.lg,
+            paddingBottom: spacing.xs,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.border,
+          }
+        : { marginBottom: spacing.sm }),
     },
-    sectionTitle: {
-      ...type.overline,
-      color: colors.mutedForeground,
-      textTransform: 'uppercase',
-    },
+    sectionTitle: anzeiger
+      ? { ...type.overline, color: colors.primary, textTransform: 'uppercase' }
+      : { ...type.subheadBold, color: colors.foreground },
     countPill: {
       minWidth: 20,
       paddingHorizontal: 6,
@@ -330,6 +340,6 @@ function createStyles({ colors, type, radii }: Theme) {
       alignItems: 'center',
     },
     countText: { ...type.microBold, color: colors.mutedForeground },
-    cardSlot: { marginBottom: spacing.sm },
+    routeSlot: { marginBottom: spacing.md },
   });
 }

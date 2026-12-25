@@ -20,17 +20,20 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrivalListItem } from '@/components/ArrivalListItem';
+import { BoardRow } from '@/components/anzeiger/BoardRow';
+import { ColumnHead } from '@/components/anzeiger/ColumnHead';
 import { BoardSkeleton } from '@/components/BoardSkeleton';
 import { Chip } from '@/components/Chip';
-import { DepartureListItem } from '@/components/DepartureListItem';
 import { DirectionSheet } from '@/components/DirectionSheet';
 import { DisruptionBanner } from '@/components/DisruptionBanner';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadMoreButton } from '@/components/LoadMoreButton';
+import { AxisHead } from '@/components/netzplan/LineAxis';
+import { LineRow } from '@/components/netzplan/LineRow';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ApiError, getArrivals, getBoard } from '@/lib/api';
+import { boardLines, type BoardLine, type BoardRow as Row } from '@/lib/boardLines';
 import { toggleDirection, useFavoritesStore } from '@/lib/favoritesStore';
 import { tap } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
@@ -43,10 +46,9 @@ import { supportsArrivals } from '@/lib/stopId';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useTheme } from '@/lib/useTheme';
-import type { ArrivalRow, DepartureRow, HiddenDirection } from '@/types';
+import type { HiddenDirection } from '@/types';
 
 type Mode = 'departures' | 'arrivals';
-type Row = DepartureRow | ArrivalRow;
 
 // A window starting at the last row's minute repeats the rows of that minute,
 // and HAFAS adds delayed services planned a little before the start — so
@@ -213,6 +215,8 @@ export default function BoardScreen() {
     [router, mode],
   );
 
+  const boardLineRows = useMemo(() => boardLines(visibleRows), [visibleRows]);
+
   // Only for the lines on show: a diversion of a hidden tram isn't news.
   const warnings = useMemo(() => boardWarnings(visibleRows), [visibleRows]);
 
@@ -248,6 +252,14 @@ export default function BoardScreen() {
       addFavorite({ evaNo, name: stationName });
     }
   };
+
+  // Stays put above the scrolling rows.
+  const head =
+    theme.skin === 'anzeiger' ? (
+      <ColumnHead place={mode === 'departures' ? 'to' : 'from'} line />
+    ) : (
+      <AxisHead now={now} />
+    );
 
   return (
     <ScreenContainer edges={[]}>
@@ -341,104 +353,108 @@ export default function BoardScreen() {
         // No crossfade here on purpose: BoardSkeleton mirrors the row geometry
         // exactly, so real departures land where the placeholders were and the
         // swap needs no motion to cover a jump.
-        <BoardSkeleton
-          label={mode === 'departures' ? t('board.loading') : t('board.loadingArrivals')}
-        />
+        <>
+          {head}
+          <BoardSkeleton
+            label={mode === 'departures' ? t('board.loading') : t('board.loadingArrivals')}
+          />
+        </>
       ) : (
-        <FlatList
-          data={visibleRows}
-          keyExtractor={rowKey}
-          renderItem={({ item }) =>
-            mode === 'departures' ? (
-              <DepartureListItem
-                row={item as DepartureRow}
-                now={now}
-                onPress={item.tripId ? openTrip : undefined}
+        <>
+          {visibleRows.length > 0 ? head : null}
+          <FlatList<Row | BoardLine>
+            // Remounts for the other design, whose items are of another kind.
+            key={theme.skin}
+            data={theme.skin === 'anzeiger' ? visibleRows : boardLineRows}
+            keyExtractor={(item) => ('rows' in item ? item.key : rowKey(item))}
+            renderItem={({ item }) =>
+              'rows' in item ? (
+                <LineRow line={item} now={now} onOpen={openTrip} />
+              ) : (
+                <BoardRow row={item} now={now} onPress={item.tripId ? openTrip : undefined} />
+              )
+            }
+            ListHeaderComponent={
+              <>
+                <DisruptionBanner notices={warnings} />
+                {longDistanceHidden > 0 ? (
+                  <Text style={styles.ticketNote}>
+                    {t('board.longDistanceHidden', longDistanceHidden)}
+                  </Text>
+                ) : null}
+              </>
+            }
+            ListFooterComponent={
+              visibleRows.length > 0 && hasNextPage ? (
+                <LoadMoreButton
+                  label={
+                    mode === 'departures' ? t('board.laterDepartures') : t('board.laterArrivals')
+                  }
+                  direction="later"
+                  loading={isFetchingNextPage}
+                  disabled={isOffline}
+                  onPress={() => fetchNextPage()}
+                />
+              ) : null
+            }
+            // Android is edge-to-edge, so the list draws behind the navigation
+            // bar. Padding the content (rather than insetting the container) lets
+            // rows scroll under it while the last row still clears it.
+            contentContainerStyle={{ paddingBottom: insets.bottom, flexGrow: 1 }}
+            scrollIndicatorInsets={{ bottom: insets.bottom }}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={[colors.primary]}
+                tintColor={colors.primary}
               />
-            ) : (
-              <ArrivalListItem
-                row={item as ArrivalRow}
-                now={now}
-                onPress={item.tripId ? openTrip : undefined}
-              />
-            )
-          }
-          ListHeaderComponent={
-            <>
-              <DisruptionBanner notices={warnings} />
-              {longDistanceHidden > 0 ? (
-                <Text style={styles.ticketNote}>
-                  {t('board.longDistanceHidden', longDistanceHidden)}
-                </Text>
-              ) : null}
-            </>
-          }
-          ListFooterComponent={
-            visibleRows.length > 0 && hasNextPage ? (
-              <LoadMoreButton
-                label={
-                  mode === 'departures' ? t('board.laterDepartures') : t('board.laterArrivals')
-                }
-                direction="later"
-                loading={isFetchingNextPage}
-                disabled={isOffline}
-                onPress={() => fetchNextPage()}
-              />
-            ) : null
-          }
-          // Android is edge-to-edge, so the list draws behind the navigation
-          // bar. Padding the content (rather than insetting the container) lets
-          // rows scroll under it while the last row still clears it.
-          contentContainerStyle={{ paddingBottom: insets.bottom, flexGrow: 1 }}
-          scrollIndicatorInsets={{ bottom: insets.bottom }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={[colors.primary]}
-              tintColor={colors.primary}
-            />
-          }
-          ListEmptyComponent={
-            isOffline ? (
-              <EmptyState
-                fill
-                icon="cloud-offline-outline"
-                title={t('common.offline')}
-                message={
-                  mode === 'departures' ? t('board.offlineStale') : t('board.offlineStaleArrivals')
-                }
-              />
-            ) : isError ? (
-              <EmptyState
-                fill
-                icon="alert-circle-outline"
-                title={t('board.error')}
-                message={t('common.pullToRetry')}
-              />
-            ) : rows.length > 0 ? (
-              <EmptyState
-                fill
-                icon="filter-outline"
-                title={t('board.filteredTitle')}
-                message={
-                  hiddenLines.length > 0
-                    ? t('board.filteredMessage')
-                    : t('board.filteredDirectionsMessage')
-                }
-              />
-            ) : (
-              <EmptyState
-                fill
-                icon="time-outline"
-                title={t('board.emptyTitle')}
-                message={
-                  mode === 'departures' ? t('board.emptyMessage') : t('board.emptyMessageArrivals')
-                }
-              />
-            )
-          }
-        />
+            }
+            ListEmptyComponent={
+              isOffline ? (
+                <EmptyState
+                  fill
+                  icon="cloud-offline-outline"
+                  title={t('common.offline')}
+                  message={
+                    mode === 'departures'
+                      ? t('board.offlineStale')
+                      : t('board.offlineStaleArrivals')
+                  }
+                />
+              ) : isError ? (
+                <EmptyState
+                  fill
+                  icon="alert-circle-outline"
+                  title={t('board.error')}
+                  message={t('common.pullToRetry')}
+                />
+              ) : rows.length > 0 ? (
+                <EmptyState
+                  fill
+                  icon="filter-outline"
+                  title={t('board.filteredTitle')}
+                  message={
+                    hiddenLines.length > 0
+                      ? t('board.filteredMessage')
+                      : t('board.filteredDirectionsMessage')
+                  }
+                />
+              ) : (
+                <EmptyState
+                  fill
+                  icon="time-outline"
+                  title={t('board.emptyTitle')}
+                  message={
+                    mode === 'departures'
+                      ? t('board.emptyMessage')
+                      : t('board.emptyMessageArrivals')
+                  }
+                />
+              )
+            }
+          />
+        </>
       )}
 
       <DirectionSheet

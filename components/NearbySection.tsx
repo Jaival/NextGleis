@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Fragment, useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { RailCell } from './netzplan/RailCell';
 import { tap } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
 import { duration, easing } from '@/lib/motion';
@@ -97,12 +98,24 @@ export function NearbySection({ onOpen }: { onOpen: (stop: NearbyStop) => void }
   }
 
   return (
-    <Animated.View entering={LIST_IN} style={styles.card}>
+    <Animated.View entering={LIST_IN}>
       {stops.map((stop, index) => (
-        <Fragment key={stop.evaNo}>
-          {index > 0 ? <View style={styles.divider} /> : null}
-          <NearbyRow stop={stop} onPress={() => onOpen(stop)} styles={styles} colors={colors} />
-        </Fragment>
+        <NearbyRow
+          key={stop.evaNo}
+          stop={stop}
+          lead={
+            theme.skin === 'netzplan' ? (
+              // Not one line: these stops lie around the rider, not along a route.
+              <RailCell />
+            ) : (
+              <Ionicons name="walk-outline" size={18} color={colors.primary} />
+            )
+          }
+          isLast={index === stops.length - 1}
+          onPress={() => onOpen(stop)}
+          styles={styles}
+          colors={colors}
+        />
       ))}
     </Animated.View>
   );
@@ -110,11 +123,15 @@ export function NearbySection({ onOpen }: { onOpen: (stop: NearbyStop) => void }
 
 function NearbyRow({
   stop,
+  lead,
+  isLast,
   onPress,
   styles,
   colors,
 }: {
   stop: NearbyStop;
+  lead: ReactNode;
+  isLast: boolean;
   onPress: () => void;
   styles: Styles;
   colors: Colors;
@@ -127,11 +144,15 @@ function NearbyRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={t('nearby.itemLabel', stop.name, distance)}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [
+        styles.row,
+        !isLast && styles.rowDivider,
+        pressed && styles.rowPressed,
+      ]}
     >
-      <Ionicons name="walk-outline" size={18} color={colors.primary} />
+      {lead}
       <View style={styles.rowText}>
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={2}>
           {stop.name}
         </Text>
         {stop.network ? <Text style={styles.network}>{stop.network}</Text> : null}
@@ -142,9 +163,13 @@ function NearbyRow({
   );
 }
 
-function createStyles({ colors, type, radii }: Theme) {
+function createStyles({ skin, colors, type, radii }: Theme) {
+  // Sections run edge to edge in Anzeiger.
+  const inset = skin === 'anzeiger' ? spacing.lg : 0;
   return StyleSheet.create({
+    // The states that are not a list: the question, loading, an error.
     card: {
+      marginHorizontal: inset,
       backgroundColor: colors.card,
       borderRadius: radii.lg,
       borderCurve: 'continuous',
@@ -187,19 +212,15 @@ function createStyles({ colors, type, radii }: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.md,
+      minHeight: 48,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: inset,
     },
+    rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     rowPressed: { backgroundColor: colors.muted },
     rowText: { flex: 1, gap: 2 },
     name: { ...type.subheadMedium, color: colors.foreground },
     network: { ...type.micro, color: colors.mutedForeground },
     distance: { ...type.footnoteMedium, color: colors.mutedForeground },
-    // Starts where the stop names do, like the Routes card.
-    divider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border,
-      marginLeft: spacing.md + 18 + spacing.md,
-    },
   });
 }

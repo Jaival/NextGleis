@@ -7,29 +7,18 @@ import { useTheme } from '@/lib/useTheme';
 type Props = {
   line: string;
   compact?: boolean;
-  // The badge sits on `colors.highlight`. Some badge fills are close to it (cream
-  // on orange in Ocean 1974), so the badge gets an outline in the highlight's
-  // foreground.
-  onHighlight?: boolean;
 };
 
 // The coloured line badge — the product decides the fill (see lib/product.ts).
 // Full size as a board's first column; compact where several sit in a row,
 // as in a journey summary.
-export function LineBadge({ line, compact = false, onHighlight = false }: Props) {
+export function LineBadge({ line, compact = false }: Props) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const product = theme.colors.product[productKind(line)];
 
   return (
-    <View
-      style={[
-        styles.badge,
-        compact && styles.badgeCompact,
-        { backgroundColor: product.bg },
-        onHighlight && { borderWidth: 1, borderColor: theme.colors.highlightForeground },
-      ]}
-    >
+    <View style={[styles.badge, compact && styles.badgeCompact, { backgroundColor: product.bg }]}>
       <Text
         style={[styles.text, compact && styles.textCompact, { color: product.fg }]}
         numberOfLines={1}

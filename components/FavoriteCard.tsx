@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
-import { PlatformTile } from './PlatformTile';
 import { press } from './PressableScale';
 import { tap } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
@@ -20,18 +19,16 @@ type Props = {
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   onRemove: () => void;
-  // What the tile shows. The card sets `flush` itself: it clips its corners, so
-  // a tile with its own radius would leave notches. Without a platform the tile
-  // carries the train glyph.
-  tile?: Omit<ComponentProps<typeof PlatformTile>, 'flush'>;
+  /** Left of the content, as tall as the row: the line of the map in Netzplan. */
+  lead?: ReactNode;
   children: ReactNode;
 };
 
-// The shared shell behind both favourite kinds: a sign tile, content, and
-// a quiet cluster of reorder/remove controls. Only the content differs between
-// stations and routes, so that is the one thing passed as children.
+// The shared shell behind both favourite kinds: content and a quiet cluster of
+// reorder/remove controls. A full-width table row in Anzeiger, a stop on a line
+// in Netzplan.
 //
-// The card scales as a whole on press, but the open action is a *sibling* of
+// The row scales as a whole on press, but the open action is a *sibling* of
 // the control buttons rather than their ancestor — nesting them would give the
 // controls no independent accessible name (the outer button's label absorbs
 // them) and is invalid DOM on web.
@@ -42,7 +39,7 @@ export function FavoriteCard({
   onMoveUp,
   onMoveDown,
   onRemove,
-  tile = { kind: 'rail' },
+  lead,
   children,
 }: Props) {
   const theme = useTheme();
@@ -63,8 +60,8 @@ export function FavoriteCard({
         accessibilityRole="button"
         accessibilityLabel={openLabel}
       >
-        <PlatformTile flush {...tile} />
-        <View style={styles.content}>{children}</View>
+        {lead}
+        <View style={[styles.content, lead !== undefined && styles.besideLead]}>{children}</View>
       </Pressable>
       <View style={styles.actions}>
         <ControlButton
@@ -132,29 +129,28 @@ function ControlButton({
   );
 }
 
-function createStyles({ colors, radii }: Theme) {
+function createStyles({ skin, colors, radii }: Theme) {
+  const anzeiger = skin === 'anzeiger';
   return StyleSheet.create({
     card: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.card,
-      borderRadius: radii.lg,
-      borderCurve: 'continuous',
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
       paddingRight: spacing.sm,
-      // Clips the tile to the card's corners; padding lives on the content so
-      // the tile can sit flush against the edge.
-      overflow: 'hidden',
+      ...(anzeiger && {
+        paddingLeft: spacing.lg,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.border,
+      }),
     },
-    main: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
+    main: { flex: 1, flexDirection: 'row', alignItems: 'stretch', minHeight: 48 },
     content: {
       flex: 1,
-      gap: 2,
+      gap: spacing.xs,
       justifyContent: 'center',
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      paddingRight: spacing.sm,
     },
+    besideLead: { paddingLeft: spacing.md },
     actions: { flexDirection: 'row', alignItems: 'center' },
     control: {
       width: 32,

@@ -20,7 +20,7 @@ type Props = {
 
 const focusRing = css.create({
   base: {
-    transitionProperty: ['borderColor', 'backgroundColor'],
+    transitionProperty: 'borderColor',
     transitionDuration: durations.fast,
     transitionTimingFunction: curve.out,
   },
@@ -108,30 +108,27 @@ export function SearchField({
   );
 }
 
-function createStyles({ colors, type, radii }: Theme, tone: 'default' | 'header') {
+function createStyles({ skin, colors, type }: Theme, tone: 'default' | 'header') {
   const onHeader = tone === 'header';
-  // A lighter or darker wash of the band, so the field reads as part of it.
-  const headerFill = mix(colors.header, colors.headerForeground, 0.14);
+  // A box in Anzeiger, a thick underline like a line of the map in Netzplan. Both
+  // are there at rest, so the field does not change size on focus.
+  const underline = skin === 'netzplan';
+  const ink = onHeader ? colors.headerForeground : colors.primary;
+  const resting = onHeader
+    ? mix(colors.header, colors.headerForeground, 0.5)
+    : underline
+      ? colors.foreground
+      : colors.input;
   return StyleSheet.create({
     field: {
       flexDirection: 'row',
       alignItems: 'center',
-      // Resting state is a recessed well; focus lifts it onto `surface` and
-      // draws the ring. The unfocused border matches the fill so the field
-      // doesn't change size when the ring appears.
-      backgroundColor: onHeader ? headerFill : colors.muted,
-      borderWidth: 1,
-      borderColor: onHeader ? headerFill : colors.muted,
-      borderRadius: radii.pill,
-      paddingHorizontal: spacing.md,
+      ...(underline ? { borderBottomWidth: 3 } : { borderWidth: 1, paddingHorizontal: spacing.md }),
+      borderColor: resting,
       // minHeight, not height: a large system font grows the text past 46pt.
       minHeight: 46,
     },
-    // On the header the fill stays, so the foreground text never lands on a
-    // card-coloured field.
-    fieldFocused: onHeader
-      ? { borderColor: colors.headerForeground }
-      : { borderColor: colors.primary, backgroundColor: colors.card },
+    fieldFocused: { borderColor: ink },
     icon: { marginRight: spacing.md },
     inputSlot: { flex: 1, justifyContent: 'center' },
     input: {

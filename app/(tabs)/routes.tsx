@@ -857,7 +857,7 @@ function JourneyList({
   );
 }
 
-function createStyles({ colors, type, radii }: Theme) {
+function createStyles({ skin, colors, type, radii }: Theme) {
   return StyleSheet.create({
     fill: { flex: 1 },
     headerActions: { flexDirection: 'row', alignItems: 'center' },
@@ -1005,11 +1005,10 @@ function createStyles({ colors, type, radii }: Theme) {
     },
     savedTo: { ...type.footnote, color: colors.mutedForeground },
     loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    // Rows with rules between them, edge to edge in Anzeiger.
     list: {
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
+      paddingHorizontal: skin === 'anzeiger' ? 0 : spacing.lg,
       paddingBottom: spacing.xxl,
-      gap: spacing.sm,
       flexGrow: 1,
     },
   });

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { lineBarSegments } from '@/lib/journeySteps';
 import { productKind } from '@/lib/product';
-import type { Theme } from '@/lib/theme';
+import { spacing, type Theme } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 import type { JourneyLeg } from '@/types';
 
@@ -40,19 +40,19 @@ export function LineBar({ legs }: Props) {
 
 function createStyles({ type, radii }: Theme) {
   return StyleSheet.create({
-    // minHeight, not height: at a large system font the label outgrows 18pt and a
+    // minHeight, not height: at a large system font the label outgrows 24pt and a
     // fixed height would cut it. The segments stretch to the row.
-    bar: { flexDirection: 'row', minHeight: 18, gap: 3 },
+    bar: { flexDirection: 'row', minHeight: 24, gap: 3 },
     segment: {
-      borderRadius: radii.sm,
+      borderRadius: radii.pill,
       borderCurve: 'continuous',
-      paddingHorizontal: 5,
+      paddingHorizontal: spacing.sm,
       justifyContent: 'center',
       // Lets a segment shrink below its label instead of pushing the bar wider
       // than the card.
       minWidth: 0,
       overflow: 'hidden',
     },
-    label: { ...type.microBold },
+    label: { ...type.captionBold },
   });
 }

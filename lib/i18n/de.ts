@@ -29,11 +29,18 @@ export const de: Messages = {
         : `${hours} Std. ${minutes} Min.`,
   'common.distance': (metres) => (metres < 1000 ? `${metres} m` : `${decimal(metres / 1000)} km`),
 
-  // Platform tile and countdown
+  // Platform and countdown
   'platform.label': 'Gleis',
   'countdown.now': 'jetzt',
-  'countdown.min': 'Min.',
   'countdown.label': (minutes) => `in ${minutes} ${plural(minutes, 'Minute', 'Minuten')}`,
+  'countdown.short': (minutes) => `in ${minutes} Min.`,
+
+  'column.time': 'Zeit',
+  'column.line': 'Linie',
+  'column.to': 'Nach',
+  'column.from': 'Von',
+  'column.stop': 'Halt',
+  'column.platform': 'Gleis',
 
   // Errors
   'error.title': 'Etwas ist schiefgelaufen',
@@ -42,6 +49,7 @@ export const de: Messages = {
 
   // Home
   'home.nextTrip': (day) => `Nächste Reise, ${day}`,
+  'home.whereTo': 'Wohin?',
   'home.stations': 'Haltestellen',
   'home.routes': 'Routen',
   'home.noStations': 'Noch keine Haltestellen',
@@ -112,6 +120,8 @@ export const de: Messages = {
   'board.modeLabel': 'Abfahrten oder Ankünfte',
   'board.laterDepartures': 'Spätere Abfahrten',
   'board.laterArrivals': 'Spätere Ankünfte',
+  'board.showTimes': (line, place) => `Alle Zeiten von ${line} ${place} anzeigen`,
+  'board.hideTimes': (line, place) => `Zeiten von ${line} ${place} ausblenden`,
   'board.chooseDirections': (line) => `Richtungen für ${line} wählen`,
   'board.directionsMessage': 'Abfahrten anzeigen in Richtung:',
   'board.showAll': 'Alle zeigen',
@@ -124,6 +134,7 @@ export const de: Messages = {
   'departure.unlabelledLine': 'Linie ohne Bezeichnung',
   'departure.platform': (platform) => `Gleis ${platform}`,
   'departure.platformShort': (platform) => `Gl. ${platform}`,
+  'departure.platformMoved': (planned, platform) => `Gl. ${planned} → ${platform}`,
   'departure.platformChanged': (platform, planned) =>
     `Gleiswechsel auf ${platform}, geplant war ${planned}`,
   'departure.to': (direction) => `nach ${direction}`,
@@ -153,7 +164,6 @@ export const de: Messages = {
   'journey.hasNotices': 'mit Störungsmeldungen',
   'journey.exit': 'Ausstieg',
   'journey.now': 'Jetzt',
-  'journey.next': 'Danach',
   'journey.openHint': 'Zeigt jeden Umstieg und jedes Gleis dieser Verbindung',
   'journey.title': 'Verbindung',
   'journey.changeAt': (station) => `Umstieg in ${station}`,
