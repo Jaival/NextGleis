@@ -152,6 +152,7 @@ export const en = {
   'departure.delayedBy': (minutes: number) => `delayed ${minutes} minutes`,
   'status.onTime': 'On time',
   'status.cancelled': 'Cancelled',
+  'status.skipsStop': (stop: string) => `Does not stop at ${stop}`,
   'status.delayed': (minutes: number) => `+${minutes} min`,
 
   'service.db': 'DB',
@@ -182,6 +183,15 @@ export const en = {
   'journey.nextPlatform': (platform: string) => `Continues from platform ${platform}`,
   'journey.tight': 'Tight connection',
   'journey.missed': 'This connection will probably be missed',
+  'journey.findOther': 'Find another connection',
+  'journey.missedRide': 'I missed this one',
+  'journey.nextOption': 'Show the next option',
+  'journey.replaceTitle': 'Replace the old trip?',
+  'journey.replaceMessage': (trip: string, day: string, time: string) =>
+    `${trip}, ${day} at ${time}, is still in Trips.`,
+  'journey.replaceReminder': 'Its reminder goes too.',
+  'journey.replace': 'Replace',
+  'journey.keepBoth': 'Keep both',
   'journey.goneTitle': 'Connection not available',
   'journey.goneMessage': 'It may have left already. Go back and search again.',
 

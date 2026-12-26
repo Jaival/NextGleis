@@ -229,6 +229,47 @@ describe('HAFAS toJourney', () => {
     assert.equal(journey?.legs[2]?.tripId, 'rmv:1|234|0|80|9102026');
     assert.equal(journey?.legs[0]?.tripId, undefined);
   });
+
+  const leg = (fields: object) =>
+    toJourney(
+      {
+        legs: [
+          {
+            origin: { type: 'stop', id: '1', name: 'A' },
+            destination: { type: 'station', id: '2', name: 'B' },
+            departure: '2026-10-09T10:00:00+02:00',
+            plannedDeparture: '2026-10-09T10:00:00+02:00',
+            arrival: '2026-10-09T10:20:00+02:00',
+            plannedArrival: '2026-10-09T10:20:00+02:00',
+            line: TRAM,
+            ...fields,
+          },
+        ],
+      } as unknown as HafasJourney,
+      0,
+      'rmv',
+    )?.legs[0];
+
+  it('gives the ends of a leg the ids a search takes', () => {
+    assert.equal(leg({})?.originId, 'rmv:1');
+    assert.equal(leg({})?.destinationId, 'rmv:2');
+    assert.equal(leg({ walking: true })?.originId, 'rmv:1');
+    const platform = { type: 'stop', id: '1001', name: 'A', station: { type: 'station', id: '1' } };
+    assert.equal(leg({ origin: platform })?.originId, 'rmv:1');
+    const address = { type: 'location', id: '9', address: 'Zeil 1' };
+    assert.equal(leg({ origin: address })?.originId, undefined);
+  });
+
+  it('tells a train that skips one end from a cancelled one', () => {
+    assert.equal(leg({})?.skippedStop, undefined);
+    const whole = leg({ cancelled: true, departure: null, arrival: null });
+    assert.equal(whole?.cancelled, true);
+    assert.equal(whole?.skippedStop, undefined);
+    const start = leg({ cancelled: true, departure: null });
+    assert.equal(start?.cancelled, true);
+    assert.equal(start?.skippedStop, 'origin');
+    assert.equal(leg({ cancelled: true, arrival: null })?.skippedStop, 'destination');
+  });
 });
 
 describe('HAFAS toTrip', () => {

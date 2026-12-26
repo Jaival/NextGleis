@@ -133,18 +133,33 @@ export default function RoutesScreen() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const t = useT();
   const language = useLanguage();
-  const { fromEva, fromName, fromLat, fromLon, toEva, toName, toLat, toLon, opened } =
-    useLocalSearchParams<{
-      fromEva?: string;
-      fromName?: string;
-      fromLat?: string;
-      fromLon?: string;
-      toEva?: string;
-      toName?: string;
-      toLat?: string;
-      toLon?: string;
-      opened?: string;
-    }>();
+  const {
+    fromEva,
+    fromName,
+    fromLat,
+    fromLon,
+    toEva,
+    toName,
+    toLat,
+    toLon,
+    opened,
+    when,
+    replaces,
+  } = useLocalSearchParams<{
+    fromEva?: string;
+    fromName?: string;
+    fromLat?: string;
+    fromLon?: string;
+    toEva?: string;
+    toName?: string;
+    toLat?: string;
+    toLon?: string;
+    opened?: string;
+    // From a connection that does not work out: when to leave, and the saved
+    // trip the rider looks for a replacement of.
+    when?: string;
+    replaces?: string;
+  }>();
 
   const [from, setFrom] = useState<Stop | null>(null);
   const [to, setTo] = useState<Stop | null>(null);
@@ -163,8 +178,8 @@ export default function RoutesScreen() {
   const sort = useSettingsStore((s) => s.journeySort);
   const changes = changesLabel(maxChanges, minChange, 'routes.changeAtLeast', t);
 
-  // A saved route opened from Home arrives as params and replaces whatever
-  // was on screen. Applied during render (rather than in an effect) so the
+  // A saved route opened from Home, or a new search from a connection, arrives as
+  // params and replaces whatever was on screen. Applied during render (rather than in an effect) so the
   // first frame already shows the route instead of an empty picker. The
   // `opened` timestamp from Home makes reopening the same route a new request.
   const paramsKey =
@@ -176,7 +191,8 @@ export default function RoutesScreen() {
     const parsedToCoords = parseCoordParam(toLat, toLon);
     setFrom({ id: fromEva, name: fromName, ...parsedFromCoords });
     setTo({ id: toEva, name: toName, ...parsedToCoords });
-    setTripTime(LEAVE_NOW);
+    const at = when ? new Date(when) : null;
+    setTripTime(at && !Number.isNaN(at.getTime()) ? { arrival: false, when: at } : LEAVE_NOW);
     setMaxChanges(null);
     setEditing(null);
   }
@@ -528,6 +544,8 @@ export default function RoutesScreen() {
           minChange={minChange}
           maxChanges={maxChanges}
           sort={sort}
+          // Another search is no longer about that trip.
+          replaces={from.id === fromEva && to.id === toEva ? replaces : undefined}
           styles={styles}
           colors={colors}
         />
@@ -817,6 +835,7 @@ function JourneyList({
   minChange,
   maxChanges,
   sort,
+  replaces,
   styles,
   colors,
 }: {
@@ -827,6 +846,8 @@ function JourneyList({
   minChange: MinChange;
   maxChanges: MaxChanges;
   sort: JourneySort;
+  // A saved trip that the connection picked here may replace.
+  replaces: string | undefined;
   styles: Styles;
   colors: Colors;
 }) {
@@ -889,10 +910,11 @@ function JourneyList({
           ...(regionalOnly ? { regional: '1' } : {}),
           ...(minChange ? { change: String(minChange) } : {}),
           ...(maxChanges !== null ? { limit: String(maxChanges) } : {}),
+          ...(replaces ? { replaces } : {}),
         },
       });
     },
-    [from, to, time, regionalOnly, minChange, maxChanges],
+    [from, to, time, regionalOnly, minChange, maxChanges, replaces],
   );
 
   const sorted = useMemo(() => sortJourneys(journeys, sort), [journeys, sort]);

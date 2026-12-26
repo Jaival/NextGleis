@@ -160,6 +160,7 @@ export const de: Messages = {
   'departure.delayedBy': (minutes) => `${minutes} Minuten verspätet`,
   'status.onTime': 'Pünktlich',
   'status.cancelled': 'Fällt aus',
+  'status.skipsStop': (stop) => `Kein Halt in ${stop}`,
   'status.delayed': (minutes) => `+${minutes} Min.`,
 
   'service.db': 'DB',
@@ -189,6 +190,15 @@ export const de: Messages = {
   'journey.nextPlatform': (platform) => `Weiter ab Gleis ${platform}`,
   'journey.tight': 'Knapper Anschluss',
   'journey.missed': 'Dieser Anschluss wird voraussichtlich verpasst',
+  'journey.findOther': 'Andere Verbindung suchen',
+  'journey.missedRide': 'Diese Fahrt verpasst',
+  'journey.nextOption': 'Nächste Möglichkeit zeigen',
+  'journey.replaceTitle': 'Alte Reise ersetzen?',
+  'journey.replaceMessage': (trip, day, time) =>
+    `${trip}, ${day} um ${time}, steht noch in Reisen.`,
+  'journey.replaceReminder': 'Die Erinnerung dazu wird auch entfernt.',
+  'journey.replace': 'Ersetzen',
+  'journey.keepBoth': 'Beide behalten',
   'journey.goneTitle': 'Verbindung nicht verfügbar',
   'journey.goneMessage': 'Vielleicht ist sie schon abgefahren. Geh zurück und such erneut.',
 

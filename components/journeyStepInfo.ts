@@ -2,7 +2,8 @@ import { platformLabel } from './boardRowInfo';
 import { serviceDescription } from './ServicePill';
 import { countdownLabel, countdownText } from '@/lib/countdown';
 import type { Translate } from '@/lib/i18n';
-import type { JourneyStep, Transfer } from '@/lib/journeySteps';
+import { cancelledText, type JourneyStep, type Transfer } from '@/lib/journeySteps';
+import type { Rebooking } from '@/lib/rebooking';
 import { formatTime } from '@/lib/time';
 import type { JourneyLeg } from '@/types';
 
@@ -14,6 +15,9 @@ export type ConnectionProps = {
   current: number;
   now: string;
   onOpenTrip: (leg: JourneyLeg) => void;
+  // By index into `steps`: where to offer a new search.
+  rebookings: Map<number, Rebooking>;
+  onRebook: (rebooking: Rebooking) => void;
 };
 
 // Once the last ride has arrived nothing is dimmed: the whole connection is
@@ -37,7 +41,7 @@ export function boardLabel(leg: JourneyLeg, isNow: boolean, now: string, t: Tran
     isNow ? t('journey.now') : null,
     [leg.line, leg.kind ? serviceDescription(leg.kind, t) : null].filter(Boolean).join(', '),
     leg.direction ? t('departure.to', leg.direction) : null,
-    leg.cancelled ? t('status.cancelled') : null,
+    leg.cancelled ? cancelledText(leg, t) : null,
     `${leg.origin}, ${t('departure.departs', formatTime(leg.departure))}`,
     delay ? t('departure.delayedBy', delay) : null,
     platformLabel(leg.departurePlatform, leg.plannedDeparturePlatform, t),

@@ -43,6 +43,8 @@ The app has two designs, and you choose one in Settings.
 - **Share a connection** as text
 - **Connection details**: tap a connection to see where to change, the platforms
   and the time to change
+- **Missed or cancelled train**: search on from where your connection breaks, and
+  replace the saved trip with the new one
 - **Trip details**: tap a departure to see every stop it serves, with live times
 - **Deutschlandticket mode**: hides ICE, IC/EC, night trains and FlixTrain
 - **Two designs** (Anzeiger, Netzplan) with light, dark and high-contrast modes

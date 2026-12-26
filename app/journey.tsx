@@ -16,17 +16,19 @@ import { ConnectionToolbar, toolbarSpace } from '@/components/ConnectionToolbar'
 import { EmptyState } from '@/components/EmptyState';
 import { ConnectionMap } from '@/components/netzplan/ConnectionMap';
 import { ReminderSheet } from '@/components/ReminderSheet';
+import { ReplaceTripSheet } from '@/components/ReplaceTripSheet';
 import { departureStatus } from '@/lib/delay';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
 import { CHANGE_TIMES } from '@/lib/changeTimes';
 import { currentRideIndex, journeySteps } from '@/lib/journeySteps';
+import { rebookings, type Rebooking } from '@/lib/rebooking';
 import { CAN_REMIND } from '@/lib/reminders';
 import { firstRide, rideDeparture, savedTripId, upcomingReminder } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { shareText } from '@/lib/shareText';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
-import { berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
+import { berlinInstant, berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
 import { useJourneys, type JourneySearch } from '@/lib/useJourneys';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
@@ -47,17 +49,20 @@ type Styles = ReturnType<typeof createStyles>;
 // connection's id (see SearchedJourney for why), or from Trips with the id of
 // the saved trip.
 export default function JourneyScreen() {
-  const { saved, id, fromId, toId, when, arrival, regional, change, limit } = useLocalSearchParams<{
-    saved?: string;
-    id?: string;
-    fromId?: string;
-    toId?: string;
-    when?: string;
-    arrival?: string;
-    regional?: string;
-    change?: string;
-    limit?: string;
-  }>();
+  const { saved, id, fromId, toId, when, arrival, regional, change, limit, replaces } =
+    useLocalSearchParams<{
+      saved?: string;
+      id?: string;
+      fromId?: string;
+      toId?: string;
+      when?: string;
+      arrival?: string;
+      regional?: string;
+      change?: string;
+      limit?: string;
+      // The saved trip the rider searched away from.
+      replaces?: string;
+    }>();
 
   const search = useMemo<JourneySearch | null>(() => {
     if (!fromId || !toId) return null;
@@ -83,7 +88,7 @@ export default function JourneyScreen() {
 
   // A link that doesn't name a connection has nothing to show.
   if (!id || !search) return <Redirect href="/routes" />;
-  return <SearchedJourney id={id} search={search} />;
+  return <SearchedJourney id={id} search={search} replaces={replaces} />;
 }
 
 function SavedJourney({ initial }: { initial: SavedTrip }) {
@@ -116,7 +121,15 @@ function SavedJourney({ initial }: { initial: SavedTrip }) {
   );
 }
 
-function SearchedJourney({ id, search }: { id: string; search: JourneySearch }) {
+function SearchedJourney({
+  id,
+  search,
+  replaces,
+}: {
+  id: string;
+  search: JourneySearch;
+  replaces: string | undefined;
+}) {
   const isFocused = useIsFocused();
   // One clock for the screen: the countdown and the "now" step move together,
   // and it stops while another screen covers this one.
@@ -144,6 +157,7 @@ function SearchedJourney({ id, search }: { id: string; search: JourneySearch }) 
     <JourneyView
       journey={journey}
       tripId={journey && savedTripId(journey)}
+      replaces={replaces}
       loading={query.isLoading}
       now={now}
       refreshing={refreshing}
@@ -155,6 +169,7 @@ function SearchedJourney({ id, search }: { id: string; search: JourneySearch }) 
 function JourneyView({
   journey,
   tripId,
+  replaces,
   loading,
   now,
   refreshing,
@@ -164,6 +179,8 @@ function JourneyView({
   journey: Journey | undefined;
   // What the connection is called in Trips, saved or not.
   tripId: string | undefined;
+  // The saved trip this one may take the place of.
+  replaces?: string;
   loading: boolean;
   now: string;
   refreshing: boolean;
@@ -180,6 +197,10 @@ function JourneyView({
   const router = useRouter();
   const saved = useSavedTripsStore((s) => s.trips.find((trip) => trip.id === tripId));
   const isSaved = saved !== undefined;
+
+  const old = useSavedTripsStore((s) => s.trips.find((trip) => trip.id === replaces));
+  // Asked once, when the rider saves the trip here, by itself or with a reminder.
+  const [keepsOld, setKeepsOld] = useState(isSaved);
 
   const [reminding, setReminding] = useState(false);
   const ride = journey && firstRide(journey);
@@ -208,6 +229,26 @@ function JourneyView({
   // last ride has arrived.
   const current = currentRideIndex(steps, now);
   const rideSteps = steps.flatMap((step, index) => (step.type === 'ride' ? [index] : []));
+
+  const offers = useMemo(() => rebookings(steps, now), [steps, now]);
+
+  const rebook = ({ from, to, at }: Rebooking) => {
+    // Back to the tabs below this screen: a push would put a second set of them
+    // on top.
+    router.dismissTo({
+      pathname: '/routes',
+      params: {
+        fromEva: from.id,
+        fromName: from.name,
+        toEva: to.id,
+        toName: to.name,
+        ...(at ? { when: berlinInstant(at).toISOString() } : {}),
+        // A second new search still means to replace the trip that is saved.
+        ...(isSaved ? { replaces: tripId } : replaces ? { replaces } : {}),
+        opened: String(Date.now()),
+      },
+    });
+  };
 
   const Connection = theme.skin === 'anzeiger' ? ConnectionBoard : ConnectionMap;
 
@@ -277,7 +318,14 @@ function JourneyView({
               </View>
             </View>
             <View style={theme.skin === 'netzplan' && styles.inset}>
-              <Connection steps={steps} current={current} now={now} onOpenTrip={openTrip} />
+              <Connection
+                steps={steps}
+                current={current}
+                now={now}
+                onOpenTrip={openTrip}
+                rebookings={offers}
+                onRebook={rebook}
+              />
             </View>
           </ScrollView>
           <ConnectionToolbar
@@ -294,6 +342,14 @@ function JourneyView({
               tripId={tripId}
               now={now}
               onClose={() => setReminding(false)}
+            />
+          ) : null}
+          {old && old.id !== tripId ? (
+            <ReplaceTripSheet
+              visible={isSaved && !keepsOld && !reminding}
+              old={old}
+              now={now}
+              onKeep={() => setKeepsOld(true)}
             />
           ) : null}
         </>

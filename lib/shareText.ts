@@ -1,5 +1,5 @@
 import type { Translate } from './i18n';
-import { journeySteps } from './journeySteps.ts';
+import { cancelledText, journeySteps } from './journeySteps.ts';
 import { formatTime, formatWallDate } from './time.ts';
 import type { Journey, Language } from '@/types';
 
@@ -32,7 +32,7 @@ export function shareText(journey: Journey, language: Language, t: Translate): s
         [
           leg.line,
           leg.direction && t('departure.to', leg.direction),
-          leg.cancelled && `(${t('status.cancelled')})`,
+          leg.cancelled && `(${cancelledText(leg, t)})`,
         ]
           .filter(Boolean)
           .join(' '),

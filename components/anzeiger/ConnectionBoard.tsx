@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ColumnHead } from './ColumnHead';
 import { PlatformCell } from './PlatformCell';
@@ -14,16 +14,24 @@ import {
 } from '../journeyStepInfo';
 import { LineBadge } from '../LineBadge';
 import { NoticeLine } from '../NoticeLine';
+import { RebookButton } from '../RebookButton';
 import { TIME_WIDTH, TimeCell } from '../TimeCell';
 import { useT } from '@/lib/i18n';
-import type { Transfer } from '@/lib/journeySteps';
+import { cancelledText, type Transfer } from '@/lib/journeySteps';
 import { spacing, type Theme } from '@/lib/theme';
 import { formatDuration, minutesBetween } from '@/lib/time';
 import { useTheme } from '@/lib/useTheme';
 
 // A connection as a timetable: one row to get on, one to get off, and a box for
 // each change between them.
-export function ConnectionBoard({ steps, current, now, onOpenTrip }: ConnectionProps) {
+export function ConnectionBoard({
+  steps,
+  current,
+  now,
+  onOpenTrip,
+  rebookings,
+  onRebook,
+}: ConnectionProps) {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -34,10 +42,12 @@ export function ConnectionBoard({ steps, current, now, onOpenTrip }: ConnectionP
       <ColumnHead place="stop" line={false} />
       {steps.map((step, index) => {
         const passed = isPassed(index, current) && styles.passed;
+        const rebooking = rebookings.get(index);
+        const rebook = rebooking ? <RebookButton rebooking={rebooking} onPress={onRebook} /> : null;
         if (step.type === 'transfer') {
           return (
             <View key={index} style={passed}>
-              <Change transfer={step.transfer} />
+              <Change transfer={step.transfer}>{rebook}</Change>
             </View>
           );
         }
@@ -84,7 +94,7 @@ export function ConnectionBoard({ steps, current, now, onOpenTrip }: ConnectionP
                 </View>
                 {isNow ? <Text style={styles.now}>{nowText(leg, now, t)}</Text> : null}
                 {leg.cancelled ? (
-                  <Text style={styles.cancelled}>{t('status.cancelled')}</Text>
+                  <Text style={styles.cancelled}>{cancelledText(leg, t)}</Text>
                 ) : null}
                 {leg.notices?.map((notice) => (
                   <NoticeLine key={notice.text} notice={notice} lines={4} />
@@ -95,6 +105,7 @@ export function ConnectionBoard({ steps, current, now, onOpenTrip }: ConnectionP
                 plannedPlatform={leg.plannedDeparturePlatform}
               />
             </Pressable>
+            {rebook ? <View style={styles.rebook}>{rebook}</View> : null}
             <View style={styles.row} accessible accessibilityLabel={exitLabel(leg, t)}>
               <TimeCell
                 time={leg.arrival}
@@ -117,7 +128,7 @@ export function ConnectionBoard({ steps, current, now, onOpenTrip }: ConnectionP
   );
 }
 
-function Change({ transfer }: { transfer: Transfer }) {
+function Change({ transfer, children }: { transfer: Transfer; children: ReactNode }) {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -136,6 +147,7 @@ function Change({ transfer }: { transfer: Transfer }) {
       <Text style={styles.meta}>{[time, platforms].filter(Boolean).join(' · ')}</Text>
       {walk ? <Text style={styles.meta}>{walk}</Text> : null}
       {warning ? <Text style={[styles.changeTitle, { color: tint }]}>{warning}</Text> : null}
+      {children}
     </View>
   );
 }
@@ -170,6 +182,8 @@ function createStyles({ colors, type }: Theme) {
     meta: { ...type.footnote, color: colors.mutedForeground },
     now: { ...type.footnoteBold, color: colors.primary },
     cancelled: { ...type.captionBold, color: colors.cancelled },
+    // In line with the names of the stops.
+    rebook: { marginLeft: spacing.lg - 4 + TIME_WIDTH + spacing.sm, marginRight: spacing.lg },
     // Clear of the bar the rides have, then as wide as the time column.
     walkIcon: { width: TIME_WIDTH, marginLeft: 4 },
     change: {
