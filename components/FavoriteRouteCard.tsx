@@ -69,6 +69,7 @@ export function useNextJourney(route: RouteEnds, now: string): Journey | undefin
       arrival: false,
       regionalOnly,
       minChange,
+      maxChanges: null,
     },
     isFocused,
     { staleTime: LIVE_ROUTE_STALE_TIME_MS },

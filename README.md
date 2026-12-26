@@ -32,6 +32,8 @@ The app has two designs, and you choose one in Settings.
   changes, and see its delays before you leave
 - **Route search** from A to B, depart at / arrive by, with earlier and later
   connections
+- **Sort and limit connections**: put the shortest trip or the fewest changes
+  first, or show only direct connections or those with at most 1 change
 - **Time to change trains**: show only connections that give you at least the
   time you need at every change
 - **Home and Work**: set both stops, and Now shows the next connection home from

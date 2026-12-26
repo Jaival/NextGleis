@@ -47,7 +47,7 @@ type Styles = ReturnType<typeof createStyles>;
 // connection's id (see SearchedJourney for why), or from Trips with the id of
 // the saved trip.
 export default function JourneyScreen() {
-  const { saved, id, fromId, toId, when, arrival, regional, change } = useLocalSearchParams<{
+  const { saved, id, fromId, toId, when, arrival, regional, change, limit } = useLocalSearchParams<{
     saved?: string;
     id?: string;
     fromId?: string;
@@ -56,6 +56,7 @@ export default function JourneyScreen() {
     arrival?: string;
     regional?: string;
     change?: string;
+    limit?: string;
   }>();
 
   const search = useMemo<JourneySearch | null>(() => {
@@ -69,8 +70,9 @@ export default function JourneyScreen() {
       arrival: arrival === '1',
       regionalOnly: regional === '1',
       minChange: CHANGE_TIMES.find((minutes) => String(minutes) === change) ?? 0,
+      maxChanges: limit === '0' ? 0 : limit === '1' ? 1 : null,
     };
-  }, [fromId, toId, when, arrival, regional, change]);
+  }, [fromId, toId, when, arrival, regional, change, limit]);
 
   // The trip as it was when this screen opened: removing it from Trips here
   // must leave it on screen, so the rider can put it back.

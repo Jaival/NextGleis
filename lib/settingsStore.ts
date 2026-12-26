@@ -7,6 +7,7 @@ import type {
   ColorFamily,
   ColorStrength,
   FontPair,
+  JourneySort,
   LanguageSetting,
   MinChange,
   NowSection,
@@ -52,6 +53,7 @@ type SettingsState = AppSettings & {
   completeOnboarding: () => Promise<void>;
   setDeutschlandticket: (deutschlandticket: boolean) => Promise<void>;
   setMinChange: (minChange: MinChange) => Promise<void>;
+  setJourneySort: (journeySort: JourneySort) => Promise<void>;
   setPlace: (kind: PlaceKind, stop: RecentStop | null) => Promise<void>;
   toggleSection: (section: NowSection) => Promise<void>;
   setLocationEnabled: (locationEnabled: boolean) => Promise<void>;
@@ -74,6 +76,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       onboarded,
       deutschlandticket,
       minChange,
+      journeySort,
       home,
       work,
       closedSections,
@@ -91,6 +94,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       onboarded,
       deutschlandticket,
       minChange,
+      journeySort,
       home,
       work,
       closedSections,
@@ -110,6 +114,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     onboarded: false,
     deutschlandticket: false,
     minChange: 0,
+    journeySort: 'departure',
     home: null,
     work: null,
     closedSections: [],
@@ -153,6 +158,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setDeutschlandticket: (deutschlandticket) => update({ deutschlandticket }),
 
     setMinChange: (minChange) => update({ minChange }),
+
+    setJourneySort: (journeySort) => update({ journeySort }),
 
     setPlace: (kind, stop) => update(kind === 'home' ? { home: stop } : { work: stop }),
 

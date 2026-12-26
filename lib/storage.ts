@@ -8,6 +8,7 @@ import type {
   SavedTrip,
 } from '@/types';
 import { CHANGE_TIMES } from './changeTimes';
+import { JOURNEY_SORTS } from './journeySort';
 import { COLOR_FAMILIES, COLOR_STRENGTHS, SKINS } from './palettes';
 import { FONT_PAIRS } from './theme';
 import { sanitizeRecentStops } from './recentStops';
@@ -92,6 +93,7 @@ const defaultSettings: AppSettings = {
   onboarded: false,
   deutschlandticket: false,
   minChange: 0,
+  journeySort: 'departure',
   home: null,
   work: null,
   closedSections: [],
@@ -123,6 +125,7 @@ export async function getSettings(): Promise<AppSettings> {
     colorStrength: known(COLOR_STRENGTHS, settings.colorStrength, defaultSettings.colorStrength),
     fontPair: known(FONT_PAIRS, settings.fontPair, defaultSettings.fontPair),
     minChange: known(CHANGE_TIMES, settings.minChange, defaultSettings.minChange),
+    journeySort: known(JOURNEY_SORTS, settings.journeySort, defaultSettings.journeySort),
     home: place(settings.home),
     work: place(settings.work),
     closedSections: Array.isArray(settings.closedSections)

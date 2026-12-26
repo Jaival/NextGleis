@@ -715,6 +715,74 @@ describe('GET /api/journeys', () => {
     assert.equal(transferTimes.length, 4);
   });
 
+  it('passes maxChanges upstream on first and later pages, and caches it apart', async () => {
+    const limits: unknown[] = [];
+    setUpstream({
+      clientFor: stubHafas({
+        rmv: {
+          journeys: async (_from, _to, opts) => {
+            limits.push(opts && 'transfers' in opts ? opts.transfers : 'none');
+            return { journeys: [] } as unknown as Awaited<
+              ReturnType<NonNullable<HafasClient['journeys']>>
+            >;
+          },
+        },
+      }),
+    });
+
+    const page = { from: 'rmv:3000010', to: 'rmv:3006907', later: 'rmv:L|CTX|2' };
+    for (const query of [page, { ...page, maxChanges: '0' }, { ...page, maxChanges: '1' }]) {
+      const mock = createMockRes();
+      await journeysHandler(createMockReq({ query }), mock.res);
+      assert.equal(mock.statusCode, 200);
+    }
+    const first = createMockRes();
+    await journeysHandler(
+      createMockReq({ query: { from: page.from, to: page.to, maxChanges: '0' } }),
+      first.res,
+    );
+    assert.equal(first.statusCode, 200);
+    assert.deepEqual(limits, ['none', 0, 1, 0]);
+
+    for (const maxChanges of ['abc', '-1', '1.5', '10']) {
+      const mock = createMockRes();
+      await journeysHandler(createMockReq({ query: { ...page, maxChanges } }), mock.res);
+      assert.equal(mock.statusCode, 400, maxChanges);
+    }
+    assert.equal(limits.length, 4);
+  });
+
+  it('answers a limit on changes with an empty list when HAFAS finds nothing (H890)', async () => {
+    setUpstream({
+      clientFor: stubHafas({
+        rmv: {
+          journeys: async () => {
+            throw Object.assign(new Error('journeys search unsuccessful'), {
+              isHafasError: true,
+              code: 'NOT_FOUND',
+              hafasCode: 'H890',
+            });
+          },
+        },
+      }),
+    });
+
+    const trip = { from: 'rmv:3000010', to: 'rmv:3006907', paged: '1' };
+    for (const query of [
+      { ...trip, maxChanges: '0' },
+      { ...trip, maxChanges: '0', later: 'rmv:L|CTX|2' },
+    ]) {
+      const mock = createMockRes();
+      await journeysHandler(createMockReq({ query }), mock.res);
+      assert.equal(mock.statusCode, 200);
+      assert.deepEqual(mock.body, { journeys: [] });
+    }
+
+    const unlimited = createMockRes();
+    await journeysHandler(createMockReq({ query: trip }), unlimited.res);
+    assert.equal(unlimited.statusCode, 404);
+  });
+
   it('enforces OPTIONS 204, POST 405, and caps oversized continuation refs and params with 400', async () => {
     let upstreamCalled = false;
     setUpstream({
