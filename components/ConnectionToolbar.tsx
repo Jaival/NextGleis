@@ -9,6 +9,10 @@ import { useTheme } from '@/lib/useTheme';
 export type ConnectionToolbarProps = {
   saved: boolean;
   onToggleSaved: () => void;
+  // Missing when there is nothing left to remind of, or no way to.
+  onRemind?: () => void;
+  // When the reminder rings ("HH:mm"), if one is set.
+  reminder?: string;
   // Missing where there is no share sheet.
   onShare?: () => void;
 };
@@ -19,7 +23,13 @@ export const toolbarSpace = (_bottomInset: number) => 0;
 
 // What the rider can do with a connection, for iOS and web. Android has a
 // floating toolbar: ConnectionToolbar.android.tsx.
-export function ConnectionToolbar({ saved, onToggleSaved, onShare }: ConnectionToolbarProps) {
+export function ConnectionToolbar({
+  saved,
+  onToggleSaved,
+  onRemind,
+  reminder,
+  onShare,
+}: ConnectionToolbarProps) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
@@ -53,6 +63,14 @@ export function ConnectionToolbar({ saved, onToggleSaved, onShare }: ConnectionT
         onToggleSaved,
         saved,
       )}
+      {onRemind
+        ? action(
+            reminder ? 'notifications' : 'notifications-outline',
+            reminder ?? t('remind.short'),
+            reminder ? t('remind.change', reminder) : t('remind.open'),
+            onRemind,
+          )
+        : null}
       {onShare
         ? action('share-outline', t('journey.shareShort'), t('journey.share'), onShare)
         : null}

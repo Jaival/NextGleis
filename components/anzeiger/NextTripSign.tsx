@@ -6,6 +6,7 @@ import { PlatformCell } from './PlatformCell';
 import { journeyInfo } from '../journeyInfo';
 import { LineBadge } from '../LineBadge';
 import { PressableScale } from '../PressableScale';
+import { ReminderTag } from '../ReminderTag';
 import { useT } from '@/lib/i18n';
 import { spacing, type Theme } from '@/lib/theme';
 import { addMinutes, formatTime } from '@/lib/time';
@@ -18,10 +19,13 @@ export function NextTripSign({
   journey,
   now,
   onOpen,
+  reminderAt,
 }: {
   journey: Journey;
   now: string;
   onOpen: () => void;
+  // When its reminder rings, if it has one.
+  reminderAt?: string;
 }) {
   const theme = useTheme();
   const { colors } = theme;
@@ -35,6 +39,7 @@ export function NextTripSign({
     colors,
     t,
     t('trips.ends', from, to),
+    reminderAt,
   );
   // The train's own time. The line at the bottom has the trip's, which starts
   // earlier when it begins with a walk.
@@ -81,6 +86,7 @@ export function NextTripSign({
           ].join(' · ')}
         </Text>
         {hasNotices ? <Ionicons name="warning" size={14} color={colors.delay} /> : null}
+        {reminderAt ? <ReminderTag at={reminderAt} /> : null}
       </View>
     </PressableScale>
   );

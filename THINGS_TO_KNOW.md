@@ -186,6 +186,23 @@ Left out:
   coverage gaps above).
 - The app rounds the position to about 100 m before sending it.
 
+## Reminder to leave
+
+- The phone schedules it for itself (`expo-notifications`, `lib/reminders.ts`).
+  There is no push server and no push token, so a delay found later moves the
+  reminder only while the app is open. A train that catches up while the app is
+  closed is reminded of too late.
+- Android rings on time only with the "Alarms & reminders" permission
+  (`SCHEDULE_EXACT_ALARM`), which is off for new installs since Android 14.
+  Without it the system may ring up to an hour late. `expo-notifications`
+  neither declares nor asks for it, so the local module
+  `modules/exact-alarms` does, and the sheet says so while it is off.
+- `USE_EXACT_ALARM` would need no question to the rider, but Google Play
+  allows it only for alarm clock and calendar apps.
+- The config plugin of `expo-notifications` adds the push entitlement on iOS.
+  The app does not use it.
+- A browser can't schedule a notification, so the web app has no reminder.
+
 ## User agent
 
 - Every request to a network carries a user agent that identifies the app. It
