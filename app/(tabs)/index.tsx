@@ -203,12 +203,12 @@ export default function HomeScreen() {
           <TakeMeThere now={now} onOpen={openRoute} />
 
           {locationEnabled ? (
-            <HomeSection title={t('nearby.title')}>
+            <HomeSection section="nearby" title={t('nearby.title')}>
               <NearbySection onOpen={(stop) => openBoard(stop.evaNo, stop.name)} />
             </HomeSection>
           ) : null}
 
-          <HomeSection title={t('home.stations')} count={sortedStations.length}>
+          <HomeSection section="stations" title={t('home.stations')} count={sortedStations.length}>
             {sortedStations.length === 0 ? (
               <EmptyState
                 icon="train-outline"
@@ -241,7 +241,7 @@ export default function HomeScreen() {
             )}
           </HomeSection>
 
-          <HomeSection title={t('home.routes')} count={sortedRoutes.length}>
+          <HomeSection section="routes" title={t('home.routes')} count={sortedRoutes.length}>
             {sortedRoutes.length === 0 ? (
               <EmptyState
                 icon="git-network-outline"

@@ -192,6 +192,9 @@ export type MinChange = 0 | 5 | 10 | 15;
 
 export type PlaceKind = 'home' | 'work';
 
+// The sections of Now that close with a tap on their heading.
+export type NowSection = 'nearby' | 'stations' | 'routes';
+
 export type AppSettings = {
   themeMode: ThemeMode;
   // The look: type rules and corner shape, see lib/theme.ts. The colours and the
@@ -213,6 +216,8 @@ export type AppSettings = {
   // The rider's own stops, for "Take me home" on Now.
   home: RecentStop | null;
   work: RecentStop | null;
+  // Sections of Now the rider has closed.
+  closedSections: NowSection[];
   // Off hides Nearby on Home and "current location" in Routes, and stops the
   // app from reading the position at all.
   locationEnabled: boolean;

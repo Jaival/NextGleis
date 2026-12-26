@@ -5,7 +5,7 @@ import { placeToGo } from '@/lib/places';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { addMinutes, formatTime } from '@/lib/time';
 import { useNearbyStops } from '@/lib/useNearbyStops';
-import type { PlaceKind, RouteEnds } from '@/types';
+import type { AppSettings, PlaceKind, RouteEnds } from '@/types';
 
 type Props = {
   now: string;
@@ -17,6 +17,12 @@ type Props = {
 export function TakeMeThere(props: Props) {
   const home = useSettingsStore((s) => s.home);
   const work = useSettingsStore((s) => s.work);
+  // Before the location hook: without a place there is no reason to read it.
+  if (!home && !work) return null;
+  return <FromHere {...props} home={home} work={work} />;
+}
+
+function FromHere({ home, work, ...props }: Props & Pick<AppSettings, 'home' | 'work'>) {
   const { stops, position } = useNearbyStops();
   const nearest = stops?.[0];
   const target = nearest && placeToGo({ home, work }, nearest.evaNo, position);
