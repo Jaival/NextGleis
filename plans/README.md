@@ -19,6 +19,7 @@ your row when done.
 | [008](008-licensed-data-source-spike.md) | Research: can licensed open data replace or back up the planner feeds? | P2 | M | — | DONE (2026-11-12, `batch/d-research`; owner picks an option) |
 | [009](009-ui-skins-redesign.md) | New UI: one layout ("Bahnsteig"), three skins (Bahnsteig, Anzeiger, Netzplan); mockups in `docs/design/ui-directions.html` | P1 | L (5 phases) | merged in #19 (`71a8cf6`, 2026-11-13) | IN PROGRESS (phase 1 DONE, phase 2 DONE, phase 3 IN PROGRESS: code done, device check mostly captured, phase 4 IN PROGRESS, phase 5 DONE (owner accepted the matrix as seen, 2026-11-22): code fixes, docs and the device check; the matrix thread fixed the placeholder, board destination, connection card and trip rows, and saw 130 %, a 3-digit platform, a delayed live card, German and large fonts; the gap run saw high contrast on search, Settings, onboarding and Arrivals in all five appearances; TalkBack and high contrast at a large font in English in three appearances are still not seen) |
 | [010](010-layouts-trips-and-features.md) | Saved trips, new navigation, two real layouts, four features; decisions in `DESIGN.md` | P1 | L (6 steps) | 009 | IN PROGRESS (steps 1–5 done, step 6 left) |
+| [011](011-follow-sort-and-collapse.md) | Collapsible Now, sort and limit on changes, help with a missed change, follow a trip | P2 | L (5 steps) | 010 | IN PROGRESS (steps 1 and 2 in review, #49 and #50) |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (with one-line reason) | REJECTED (with one-line rationale)
 

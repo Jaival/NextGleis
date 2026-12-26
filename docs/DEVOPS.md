@@ -228,8 +228,18 @@ by default) — fine for sideloading, never for Play.
 
 ### Versioning
 
-- `version` in `app.json` (`1.0.0`) is the user-visible version name. Bump it
-  yourself for each store release: patch for fixes, minor for features.
+- `version` in `package.json` and `app.json` is the user-visible version name.
+  Which part to bump and who may start a release: `AGENTS.md`, "Versions and
+  releases". After 1.9.0 comes 1.10.0.
+- **Test build:** a feature that needs a real phone gets a `preview` build from
+  its branch before the merge, with no new version.
+- **Beta** (`1.10.0-beta.1`): only for a risky feature that needs days of real
+  use, such as the live notification of plan 011. It is cut by hand (section 8)
+  from `main`, so the feature must be merged and behind a setting that is off.
+  It is a full release run: it deploys the backend and uses two EAS builds.
+  End it with `bump=minor`, which turns `1.10.0-beta.1` into `1.10.0`. So does
+  `bump=patch`: while a beta is open, an urgent fix goes into the next beta or
+  into the final version, not into a patch of the version before.
 - `versionCode` is owned by EAS (`appVersionSource: "remote"`,
   `autoIncrement: true` on `production`). Check it with
   `eas build:version:get -p android`; set it with `eas build:version:set` if
