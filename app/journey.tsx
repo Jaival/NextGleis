@@ -1,25 +1,28 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
+  Platform,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConnectionBoard } from '@/components/anzeiger/ConnectionBoard';
+import { ConnectionToolbar, toolbarSpace } from '@/components/ConnectionToolbar';
 import { EmptyState } from '@/components/EmptyState';
 import { ConnectionMap } from '@/components/netzplan/ConnectionMap';
 import { departureStatus } from '@/lib/delay';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
+import { CHANGE_TIMES } from '@/lib/changeTimes';
 import { currentRideIndex, journeySteps } from '@/lib/journeySteps';
 import { savedTripId } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
+import { shareText } from '@/lib/shareText';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
 import { useJourneys, type JourneySearch } from '@/lib/useJourneys';
@@ -28,6 +31,9 @@ import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useSavedTripUpdates } from '@/lib/useSavedTrip';
 import { useTheme } from '@/lib/useTheme';
 import type { Journey, JourneyLeg, SavedTrip } from '@/types';
+
+// Some desktop browsers have no share sheet; the phones always do.
+const CAN_SHARE = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && !!navigator.share);
 
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createStyles>;
@@ -39,7 +45,7 @@ type Styles = ReturnType<typeof createStyles>;
 // connection's id (see SearchedJourney for why), or from Trips with the id of
 // the saved trip.
 export default function JourneyScreen() {
-  const { saved, id, fromId, toId, when, arrival, regional } = useLocalSearchParams<{
+  const { saved, id, fromId, toId, when, arrival, regional, change } = useLocalSearchParams<{
     saved?: string;
     id?: string;
     fromId?: string;
@@ -47,14 +53,22 @@ export default function JourneyScreen() {
     when?: string;
     arrival?: string;
     regional?: string;
+    change?: string;
   }>();
 
   const search = useMemo<JourneySearch | null>(() => {
     if (!fromId || !toId) return null;
     const at = when ? new Date(when) : null;
     if (at && Number.isNaN(at.getTime())) return null;
-    return { fromId, toId, when: at, arrival: arrival === '1', regionalOnly: regional === '1' };
-  }, [fromId, toId, when, arrival, regional]);
+    return {
+      fromId,
+      toId,
+      when: at,
+      arrival: arrival === '1',
+      regionalOnly: regional === '1',
+      minChange: CHANGE_TIMES.find((minutes) => String(minutes) === change) ?? 0,
+    };
+  }, [fromId, toId, when, arrival, regional, change]);
 
   // The trip as it was when this screen opened: removing it from Trips here
   // must leave it on screen, so the rider can put it back.
@@ -170,6 +184,15 @@ function JourneyView({
     else void saveTrip(tripId, journey, berlinNow());
   };
 
+  const share = async () => {
+    if (!journey) return;
+    try {
+      await Share.share({ message: shareText(journey, language, t) });
+    } catch {
+      // A browser rejects when the user closes its share sheet. Nothing to do.
+    }
+  };
+
   const steps = useMemo(() => (journey ? journeySteps(journey.legs) : []), [journey]);
   // An index into `steps`: the ride the rider is on or waiting for, -1 once the
   // last ride has arrived.
@@ -189,27 +212,7 @@ function JourneyView({
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen
-        options={{
-          title: t('journey.title'),
-          headerRight: () =>
-            journey ? (
-              <Pressable
-                onPress={toggleSaved}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSaved }}
-                accessibilityLabel={isSaved ? t('journey.unsave') : t('journey.save')}
-                hitSlop={12}
-              >
-                <Ionicons
-                  name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                  size={22}
-                  color={colors.headerForeground}
-                />
-              </Pressable>
-            ) : null,
-        }}
-      />
+      <Stack.Screen options={{ title: t('journey.title') }} />
 
       {!journey ? (
         loading ? (
@@ -225,39 +228,54 @@ function JourneyView({
           />
         )
       ) : (
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          scrollIndicatorInsets={{ bottom: insets.bottom }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={[colors.primary]}
-              tintColor={colors.primary}
-            />
-          }
-        >
-          <View style={styles.inset}>
-            {note ? <Text style={styles.note}>{note}</Text> : null}
-            <Summary journey={journey} language={language} styles={styles} colors={colors} t={t} />
+        <>
+          <ScrollView
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: toolbarSpace(insets.bottom) + spacing.xl },
+            ]}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={[colors.primary]}
+                tintColor={colors.primary}
+              />
+            }
+          >
+            <View style={styles.inset}>
+              {note ? <Text style={styles.note}>{note}</Text> : null}
+              <Summary
+                journey={journey}
+                language={language}
+                styles={styles}
+                colors={colors}
+                t={t}
+              />
 
-            {/* One segment per ride; the ones already ridden are filled. */}
-            <View style={styles.progress} accessible={false}>
-              {rideSteps.map((stepIndex) => (
-                <View
-                  key={stepIndex}
-                  style={[
-                    styles.progressSegment,
-                    (current === -1 || stepIndex < current) && styles.progressDone,
-                  ]}
-                />
-              ))}
+              {/* One segment per ride; the ones already ridden are filled. */}
+              <View style={styles.progress} accessible={false}>
+                {rideSteps.map((stepIndex) => (
+                  <View
+                    key={stepIndex}
+                    style={[
+                      styles.progressSegment,
+                      (current === -1 || stepIndex < current) && styles.progressDone,
+                    ]}
+                  />
+                ))}
+              </View>
             </View>
-          </View>
-          <View style={theme.skin === 'netzplan' && styles.inset}>
-            <Connection steps={steps} current={current} now={now} onOpenTrip={openTrip} />
-          </View>
-        </ScrollView>
+            <View style={theme.skin === 'netzplan' && styles.inset}>
+              <Connection steps={steps} current={current} now={now} onOpenTrip={openTrip} />
+            </View>
+          </ScrollView>
+          <ConnectionToolbar
+            saved={isSaved}
+            onToggleSaved={toggleSaved}
+            onShare={CAN_SHARE ? share : undefined}
+          />
+        </>
       )}
     </View>
   );

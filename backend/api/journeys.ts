@@ -43,6 +43,16 @@ function readQuery(req: ApiRequest): JourneyQuery | null {
   return { when: instant, arrival };
 }
 
+// The longest change the app offers is 15 minutes; an hour leaves room to grow.
+const MAX_CHANGE_MINUTES = 60;
+
+// `null` means the value is malformed, 0 that the request sets no minimum.
+function readMinChange(req: ApiRequest): number | null {
+  const raw = queryParam(req, 'minChange');
+  if (raw === undefined) return 0;
+  return /^\d{1,2}$/.test(raw) && Number(raw) <= MAX_CHANGE_MINUTES ? Number(raw) : null;
+}
+
 async function toEndpoint(
   parsed: ParsedStopId,
   coordinates: Coordinates | undefined,
@@ -55,10 +65,11 @@ async function toEndpoint(
 // GET /api/journeys?from=<stop id>&to=<stop id>
 //   [&fromLat=<lat>&fromLon=<lon>] [&toLat=<lat>&toLon=<lon>]
 //   [&when=<ISO 8601 instant>[&arrival=1]] | [&earlier=<ref>] | [&later=<ref>]
-//   [&regional=1] [&paged=1]
+//   [&regional=1] [&minChange=<minutes>] [&paged=1]
 //
-// `regional=1` leaves out trains the Deutschlandticket doesn't cover; send it
-// with every page of the same search.
+// `regional=1` leaves out trains the Deutschlandticket doesn't cover, and
+// `minChange` sets the least time for every change; send both with every page
+// of the same search.
 //
 // Without `paged=1` the response is the bare Journey[] that app versions from
 // before earlier/later connections expect. With it, it's a JourneyPage that
@@ -84,6 +95,12 @@ export default apiHandler(async (req, res) => {
     return;
   }
 
+  const minChangeMinutes = readMinChange(req);
+  if (minChangeMinutes === null) {
+    res.status(400).json({ error: 'Malformed "minChange"' });
+    return;
+  }
+
   const regionalOnly = queryParam(req, 'regional') === '1';
   const fromKey = fromCoords ? `${fromId}@${roundCoordKey(fromCoords)}` : fromId;
   const toKey = toCoords ? `${toId}@${roundCoordKey(toCoords)}` : toId;
@@ -95,6 +112,7 @@ export default apiHandler(async (req, res) => {
     queryParam(req, 'earlier') ?? '',
     queryParam(req, 'later') ?? '',
     regionalOnly ? 'regional' : 'all',
+    minChangeMinutes,
   ].join('|');
 
   const page = await cached(key, 60_000, async () => {
@@ -102,7 +120,7 @@ export default apiHandler(async (req, res) => {
       toEndpoint(from, fromCoords),
       toEndpoint(to, toCoords),
     ]);
-    return findJourneys(origin, destination, query, { regionalOnly });
+    return findJourneys(origin, destination, query, { regionalOnly, minChangeMinutes });
   });
   cacheOnCdn(res, 60);
   res.status(200).json(queryParam(req, 'paged') === '1' ? page : page.journeys);

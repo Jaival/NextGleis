@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useMemo, type ComponentProps, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChangeTimeControl } from '@/components/ChangeTimeControl';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { PRIVACY_POLICY_URL } from '@/lib/api';
@@ -13,6 +14,7 @@ import { useSettingsStore } from '@/lib/settingsStore';
 import { COLOR_FAMILIES, COLOR_STRENGTHS, SKINS } from '@/lib/palettes';
 import { familySwatch, FONT_PAIRS, spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
+import type { PlaceKind } from '@/types';
 
 type Styles = ReturnType<typeof createStyles>;
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -71,6 +73,35 @@ function LinkRow({
     >
       <Text style={styles.linkText}>{label}</Text>
       <Ionicons name="open-outline" size={16} color={colors.primary} />
+    </Pressable>
+  );
+}
+
+function PlaceRow({
+  kind,
+  icon,
+  styles,
+  colors,
+}: {
+  kind: PlaceKind;
+  icon: IconName;
+  styles: Styles;
+  colors: ThemeColors;
+}) {
+  const t = useT();
+  const stop = useSettingsStore((s) => s[kind]);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/place', params: { kind } })}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
+    >
+      <Ionicons name={icon} size={18} color={colors.primary} />
+      <Text style={styles.switchLabel}>{t(`places.${kind}`)}</Text>
+      <Text style={styles.placeName} numberOfLines={2}>
+        {stop?.name ?? t('places.notSet')}
+      </Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.mutedForeground} />
     </Pressable>
   );
 }
@@ -262,6 +293,21 @@ export default function SettingsScreen() {
           </View>
         </Card>
 
+        <Card icon="swap-horizontal" title={t('routes.changeTime')} styles={styles} colors={colors}>
+          <View style={styles.cardBody}>
+            <Text style={styles.paragraph}>{t('routes.changeTimeText')}</Text>
+            <ChangeTimeControl />
+          </View>
+        </Card>
+
+        <Card icon="pin-outline" title={t('places.title')} styles={styles} colors={colors}>
+          <View style={styles.cardBody}>
+            <Text style={styles.paragraph}>{t('places.text')}</Text>
+          </View>
+          <PlaceRow kind="home" icon="home-outline" styles={styles} colors={colors} />
+          <PlaceRow kind="work" icon="briefcase-outline" styles={styles} colors={colors} />
+        </Card>
+
         <Card
           icon="navigate-outline"
           title={t('settings.location')}
@@ -438,6 +484,7 @@ function createStyles({ colors, type, radii }: Theme) {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
     },
+    placeName: { ...type.body, color: colors.mutedForeground, flex: 1, textAlign: 'right' },
     linkRowPressed: { backgroundColor: colors.muted },
     linkText: { ...type.calloutMedium, color: colors.primary },
     version: {

@@ -10,8 +10,8 @@ Each step ships as its own PR and leaves the app usable.
 | 1 | Saved trips: `GET /api/journey`, bookmark on a connection, Trips tab | DONE, PR #40 |
 | 2 | Tabs Now, Plan, Trips; Settings as an icon | DONE, PR #41 |
 | 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | DONE, PR #42 |
-| 4 | Anzeiger and Netzplan as separate layouts | DONE, branch `feat/two-layouts` |
-| 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | TODO |
+| 4 | Anzeiger and Netzplan as separate layouts | DONE, PR #43 |
+| 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | DONE, branch `feat/connection-tools` |
 | 6 | Reminder to leave | TODO |
 
 ## Notes per step
@@ -30,10 +30,11 @@ Each step ships as its own PR and leaves the app usable.
    `components/netzplan/`; what both show comes from `components/boardRowInfo.ts`,
    `journeyInfo.ts` and `journeyStepInfo.ts`. Netzplan's board groups services by line and
    direction (`lib/boardLines.ts`).
-5. Minimum change time is `transferTime` in hafas-client; check what EFA offers.
-   Sharing uses React Native's `Share`, no new package. The floating toolbar is
-   `HorizontalFloatingToolbar` from `@expo/ui`, Android only: check the v57 docs, and give
-   iOS and web a plain bar.
+5. Minimum change time is `minChange` on `/api/journeys`, passed on as `transferTime` in
+   hafas-client. Deploy the backend before the app build: an older backend ignores it. Home
+   and Work are two stops in the settings store; `lib/places.ts` picks where to go. The
+   shared text is `lib/shareText.ts`. The toolbar is `components/ConnectionToolbar.android.tsx`
+   (`@expo/ui`), with a plain bar for iOS and web in `ConnectionToolbar.tsx`.
 6. Needs `expo-notifications`, a native module, so it needs a new native build.
    It counts from the planned departure of the first train. The app has no push server:
    a delay found later moves the reminder only while the app is open.

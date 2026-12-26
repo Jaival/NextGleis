@@ -8,6 +8,9 @@ import type {
   ColorStrength,
   FontPair,
   LanguageSetting,
+  MinChange,
+  PlaceKind,
+  RecentStop,
   Skin,
   ThemeMode,
 } from '@/types';
@@ -47,6 +50,8 @@ type SettingsState = AppSettings & {
   setLanguage: (language: LanguageSetting) => Promise<void>;
   completeOnboarding: () => Promise<void>;
   setDeutschlandticket: (deutschlandticket: boolean) => Promise<void>;
+  setMinChange: (minChange: MinChange) => Promise<void>;
+  setPlace: (kind: PlaceKind, stop: RecentStop | null) => Promise<void>;
   setLocationEnabled: (locationEnabled: boolean) => Promise<void>;
   setDiagnosticsEnabled: (diagnosticsEnabled: boolean) => Promise<void>;
 };
@@ -66,6 +71,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       language,
       onboarded,
       deutschlandticket,
+      minChange,
+      home,
+      work,
       locationEnabled,
       diagnosticsEnabled,
     } = get();
@@ -79,6 +87,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       language,
       onboarded,
       deutschlandticket,
+      minChange,
+      home,
+      work,
       locationEnabled,
       diagnosticsEnabled,
     });
@@ -94,6 +105,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     language: 'system',
     onboarded: false,
     deutschlandticket: false,
+    minChange: 0,
+    home: null,
+    work: null,
     locationEnabled: true,
     diagnosticsEnabled: true,
     hydrated: false,
@@ -132,6 +146,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     completeOnboarding: () => update({ onboarded: true }),
 
     setDeutschlandticket: (deutschlandticket) => update({ deutschlandticket }),
+
+    setMinChange: (minChange) => update({ minChange }),
+
+    setPlace: (kind, stop) => update(kind === 'home' ? { home: stop } : { work: stop }),
 
     setLocationEnabled: (locationEnabled) => update({ locationEnabled }),
 

@@ -54,6 +54,22 @@ export const en = {
   'home.noRoutes': 'No routes yet',
   'home.noRoutesMessage': 'Find a route in the Plan tab and tap the star to save it here.',
 
+  // Home and Work
+  'places.title': 'My places',
+  'places.text':
+    'With a home stop, Now shows your next connection home from the stop nearest to you. When you are at home, it shows the way to work. This needs your location.',
+  'places.home': 'Home',
+  'places.work': 'Work',
+  'places.homeChoose': 'Choose your home stop',
+  'places.workChoose': 'Choose your stop for work',
+  'places.notSet': 'Not set',
+  'places.remove': 'Remove',
+  'places.removeLabel': (place: string) => `Remove the stop for ${place}`,
+  'places.homeGo': 'Take me home',
+  'places.workGo': 'Take me to work',
+  'places.homeArrive': (time: string) => `Take me home, arrive ${time}`,
+  'places.workArrive': (time: string) => `Take me to work, arrive ${time}`,
+
   // Nearby
   'nearby.title': 'Nearby',
   'nearby.askTitle': 'See the stops around you',
@@ -171,12 +187,16 @@ export const en = {
 
   'journey.save': 'Save this connection',
   'journey.unsave': 'Remove this connection from Trips',
+  'journey.saveShort': 'Save trip',
+  'journey.saved': 'Saved',
+  'journey.shareShort': 'Share',
+  'journey.share': 'Share this connection',
 
   // Saved trips
   'trips.title': 'Trips',
   'trips.emptyTitle': 'No saved trips',
   'trips.emptyMessage':
-    'Open a connection in Plan and tap the bookmark. It stays here with its date, times and platforms.',
+    'Open a connection in Plan and tap “Save trip”. It stays here with its date, times and platforms.',
   'trips.ends': (from: string, to: string) => `${from} → ${to}`,
   'trips.stale': (day: string, time: string) => `No live data. Last update: ${day}, ${time}.`,
 
@@ -234,6 +254,15 @@ export const en = {
   'routes.today': 'today',
   'routes.tomorrow': 'tomorrow',
   'routes.timeLabel': (current: string) => `${current}. Tap to change the time.`,
+  'routes.changeTime': 'Time to change trains',
+  'routes.changeTimeText':
+    'Shows only connections that give you at least this much time at every change.',
+  'routes.changeAny': 'Any',
+  'routes.changeAnyTime': 'Any change time',
+  'routes.changeAtLeast': (minutes: number) => `${minutes}+ min to change`,
+  'routes.changeAtLeastLabel': (minutes: number) => `At least ${minutes} minutes to change trains`,
+  'routes.emptyMessageChange': (minutes: number) =>
+    `Nothing gives you ${minutes} minutes at every change. Try a shorter change time.`,
   'routes.currentLocation': 'Current location',
   'routes.currentLocationHint': 'Use the stop nearest to you',
   'routes.locating': 'Finding the nearest stop…',
@@ -310,7 +339,7 @@ export const en = {
     'Shows stops near you in the Now tab and lets Plan start from where you are. When off, the app never reads your position.',
   'settings.locationBlocked': 'Location access is blocked in your system settings.',
   'settings.privacyText':
-    'No account is required. Favorite stations, favorite routes, saved trips, and preferences are stored only on this device. To update a saved trip, the app asks the NextGleis server for that connection. If you use "Nearby" or "Current location" in Plan, your location is sent to the NextGleis server once to find stops and is not stored.',
+    'No account is required. Favorite stations, favorite routes, saved trips, your home and work stops, and preferences are stored only on this device. To update a saved trip, the app asks the NextGleis server for that connection. If you use "Nearby", "Take me home" or "Current location" in Plan, your location is sent to the NextGleis server once to find stops and is not stored.',
   'settings.diagnostics': 'Send error reports',
   'settings.diagnosticsText':
     'Sends error reports and start-up times to help fix problems. No stops, searches, routes or location.',

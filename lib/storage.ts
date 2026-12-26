@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { AppSettings, FavoriteRoute, FavoriteStation, RecentStop, SavedTrip } from '@/types';
+import { CHANGE_TIMES } from './changeTimes';
 import { COLOR_FAMILIES, COLOR_STRENGTHS, SKINS } from './palettes';
 import { FONT_PAIRS } from './theme';
 import { sanitizeRecentStops } from './recentStops';
@@ -81,6 +82,9 @@ const defaultSettings: AppSettings = {
   language: 'system',
   onboarded: false,
   deutschlandticket: false,
+  minChange: 0,
+  home: null,
+  work: null,
   locationEnabled: true,
   diagnosticsEnabled: true,
 };
@@ -101,12 +105,16 @@ export async function getSettings(): Promise<AppSettings> {
   // the app looking up a palette or font that no longer exists.
   const known = <T>(options: T[], value: T, fallback: T) =>
     options.includes(value) ? value : fallback;
+  const place = (value: unknown) => sanitizeRecentStops([value])[0] ?? null;
   return {
     ...settings,
     skin: known(SKINS, settings.skin, defaultSettings.skin),
     colorFamily: known(COLOR_FAMILIES, settings.colorFamily, defaultSettings.colorFamily),
     colorStrength: known(COLOR_STRENGTHS, settings.colorStrength, defaultSettings.colorStrength),
     fontPair: known(FONT_PAIRS, settings.fontPair, defaultSettings.fontPair),
+    minChange: known(CHANGE_TIMES, settings.minChange, defaultSettings.minChange),
+    home: place(settings.home),
+    work: place(settings.work),
   };
 }
 

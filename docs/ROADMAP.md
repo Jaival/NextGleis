@@ -37,7 +37,7 @@ Not features, but needed before the first store release.
 | --- | --- | --- | --- |
 | 0.1 | Set `EXPO_PUBLIC_API_BASE_URL` in EAS and pin `environment` per build profile | ◐ | Profiles are pinned in `eas.json`; the variable itself still has to be set on the EAS account (`eas env:set`). Otherwise store builds can't reach the backend. DEVOPS.md §3 |
 | 0.2 | CI on pull requests, and a tag-triggered release pipeline | ☑ | `.github/workflows/`, DEVOPS.md §8 |
-| 0.3 | Backend unit tests for `normalize.ts`, `lines.ts`, `stopId.ts` | ☑ | `npm test` in `backend/` (Node's test runner, no new dependency); runs in CI |
+| 0.3 | Backend unit tests for `normalize.ts`, `lines.ts`, `stopId.ts` | ☑ | `bun run test` in `backend/`; runs in CI |
 | 0.4 | Crash reporting | ☑ | EAS Observe (`expo-observe`): JS and render errors, startup timings; opt-out in Settings. Native crashes and ANRs stay with Android vitals. Needs a new native build |
 | 0.5 | Store listing: screenshots (DE + EN), feature graphic, data-safety form | ☐ | Data safety must mention location once 1.3 ships |
 | 0.6 | Privacy policy: add location use | ☑ | Location is sent to the backend for a nearby search and not stored |
@@ -62,6 +62,7 @@ Not features, but needed before the first store release.
 | 2.16 | **Tabs Now, Plan, Trips** — Settings is an icon on each tab; Now shows the next saved trip on top ◐ | Plan 010 step 2. Seen on the emulator in English and German |
 | 2.17 | **Colours and fonts** — three colour families (Ocean 1974, Blue display, Trains 1986) in Full or Muted, two font pairs (Station sign, Road sign); Bahnsteig removed ◐ | Plan 010 step 3. Contrast of all 18 colour sets is tested. Seen on the emulator: both layouts and font pairs, Ocean and Blue and Trains, muted, light and dark, German, high contrast on a board. Not every combination seen; iOS not seen |
 | 2.18 | **Two layouts** — Anzeiger is rows on a departure board, Netzplan is lines with stops, on Now, the board, Plan, the connection and Trips ◐ | Plan 010 step 4. Seen on the emulator: all five screens in Anzeiger and light Netzplan; the board, the connection and Now in dark Netzplan. Not seen: a cancelled saved trip, a walk between rides, nearby stops, German, large fonts, TalkBack, iOS |
+| 2.19 | **Change time, Home and Work, share as text, toolbar** — least time per change in Plan and Settings; Now shows the next connection home, or to work when at home; the connection screen has Save and Share in a toolbar ◐ | Plan 010 step 5. Seen on the emulator: the change time and Take me home in Anzeiger, the Settings cards and the toolbar in both layouts, German. Take me home was seen with a fixed test position, not a real GPS one. The toolbar was also seen at the largest text size. Not seen: iOS and web, TalkBack, the other screens with large fonts |
 | 2.7 | **Share** a board or route as a link that opens the app | `nextgleis://` scheme exists; add web fallback page on the backend |
 | 2.8 | **Offline last-known board** | Persist the React Query cache for favorites |
 

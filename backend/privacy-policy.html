@@ -22,7 +22,7 @@
 </head>
 <body>
   <h1>NextGleis — Privacy Policy</h1>
-  <p class="updated">Last updated: November 12, 2026</p>
+  <p class="updated">Last updated: December 26, 2026</p>
 
   <p>
     NextGleis is a departure-board app for German bus and train stops. This page explains what
@@ -37,9 +37,9 @@
 
   <h2>What's stored on your device</h2>
   <p>
-    Your favorite stations and routes, your saved trips, and any per-station line filters you set, are stored
-    locally on your device only, using standard on-device storage (AsyncStorage). This list is never uploaded to
-    us or to any third party. It stays on your device until you remove it, clear the
+    Your favorite stations and routes, your saved trips, your home and work stops, and any per-station line filters you set, are stored
+    locally on your device only, using standard on-device storage (AsyncStorage). These lists are never uploaded to
+    us or to any third party. They stay on your device until you remove them, clear the
     app's storage, or uninstall the app.
   </p>
 
@@ -51,14 +51,17 @@
     networks (and, for stations saved in older versions of the app, possibly to Deutsche Bahn's
     Timetables API) to fetch schedule and delay information, and returns the result to the
     app. To show current delays for a trip you saved, the app sends that connection's ID the
-    same way; the server does not keep a list of saved trips. No account identifiers, device identifiers, or personal data
+    same way; the server does not keep a list of saved trips. If you set a home or work stop,
+    the app looks up a route from the stop nearest to you to that stop. The request contains
+    the two stops, but does not say that one of them is your home or work. No account identifiers, device identifiers, or personal data
     are attached to these requests beyond what's technically necessary to make the network
     request (e.g. your IP address, as with any internet request).
   </p>
   <h2>Location (optional)</h2>
   <p>
-    If you allow it, NextGleis uses your device's location to show the stops near you and to
-    start a route from the stop nearest to you. The app asks for permission only when you tap
+    If you allow it, NextGleis uses your device's location to show the stops near you, to
+    start a route from the stop nearest to you, and to show your next connection home or to
+    work if you set those stops. The app asks for permission only when you tap
     "Use my location" or "Current location", and only while the app is open — it
     never reads your location in the background. NextGleis works fully without location access.
   </p>
@@ -109,6 +112,8 @@
     networks and associations (RMV, NVV, VBB, VBN, VOS, VSN, NAH.SH, INSA, VMT, RSAG, AVV,
     Saarfahrplan, S-Bahn München, and INVG), accessed with the open-source
     <a href="https://github.com/public-transport/hafas-client">hafas-client</a> library.
+    Stops and departures around Stuttgart, Karlsruhe, Munich and Nuremberg come from the EFA
+    journey planners of VVS, KVV, MVV, and VGN.
   </p>
   <p>
     For stations saved in older versions of the app, data may instead be provided by Deutsche

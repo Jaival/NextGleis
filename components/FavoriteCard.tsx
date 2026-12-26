@@ -18,7 +18,8 @@ type Props = {
   onPress: () => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
-  onRemove: () => void;
+  /** Without it the card is not a favourite and has no controls. */
+  onRemove?: () => void;
   /** Left of the content, as tall as the row: the line of the map in Netzplan. */
   lead?: ReactNode;
   children: ReactNode;
@@ -63,32 +64,34 @@ export function FavoriteCard({
         {lead}
         <View style={[styles.content, lead !== undefined && styles.besideLead]}>{children}</View>
       </Pressable>
-      <View style={styles.actions}>
-        <ControlButton
-          icon="chevron-up"
-          label={t('favorites.moveUp', itemLabel)}
-          onPress={onMoveUp}
-          haptic="selection"
-          styles={styles}
-          colors={colors}
-        />
-        <ControlButton
-          icon="chevron-down"
-          label={t('favorites.moveDown', itemLabel)}
-          onPress={onMoveDown}
-          haptic="selection"
-          styles={styles}
-          colors={colors}
-        />
-        <ControlButton
-          icon="close"
-          label={t('favorites.remove', itemLabel)}
-          onPress={onRemove}
-          haptic="medium"
-          styles={styles}
-          colors={colors}
-        />
-      </View>
+      {onRemove ? (
+        <View style={styles.actions}>
+          <ControlButton
+            icon="chevron-up"
+            label={t('favorites.moveUp', itemLabel)}
+            onPress={onMoveUp}
+            haptic="selection"
+            styles={styles}
+            colors={colors}
+          />
+          <ControlButton
+            icon="chevron-down"
+            label={t('favorites.moveDown', itemLabel)}
+            onPress={onMoveDown}
+            haptic="selection"
+            styles={styles}
+            colors={colors}
+          />
+          <ControlButton
+            icon="close"
+            label={t('favorites.remove', itemLabel)}
+            onPress={onRemove}
+            haptic="medium"
+            styles={styles}
+            colors={colors}
+          />
+        </View>
+      ) : null}
     </Animated.View>
   );
 }

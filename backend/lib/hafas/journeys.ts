@@ -76,6 +76,13 @@ function formatPageRef(network: NetworkId, ref: string | undefined): string | un
 export type JourneyQuery =
   { when?: Date; arrival: boolean } | { earlier: PageRef } | { later: PageRef };
 
+export type JourneyOptions = {
+  // Leave out what the Deutschlandticket doesn't cover.
+  regionalOnly: boolean;
+  // The least time to change trains; 0 leaves it to the network.
+  minChangeMinutes: number;
+};
+
 function timeOptions(query: JourneyQuery) {
   if ('earlier' in query) return { earlierThan: query.earlier.ref };
   if ('later' in query) return { laterThan: query.later.ref };
@@ -125,7 +132,7 @@ async function attemptNetwork(
   from: ResolvedEndpoint,
   to: ResolvedEndpoint,
   query: JourneyQuery,
-  regionalOnly: boolean,
+  options: JourneyOptions,
   isPage: boolean,
   signal?: AbortSignal,
 ): Promise<AttemptOutcome> {
@@ -148,7 +155,8 @@ async function attemptNetwork(
     const result = await withTimeout(
       client.journeys(origin.id, destination.id, {
         ...timeOptions(query),
-        ...(regionalOnly ? { products: withoutLongDistance(network) } : {}),
+        ...(options.regionalOnly ? { products: withoutLongDistance(network) } : {}),
+        transferTime: options.minChangeMinutes,
         results: JOURNEY_RESULTS,
         stopovers: false,
         remarks: true,
@@ -337,14 +345,13 @@ function runHedged(
 // HAFAS only routes between stops of one network, so both ends are first
 // expressed in the same one. A step to earlier or later connections has to go
 // back to whichever network answered the first page.
-// `regionalOnly` leaves out what the Deutschlandticket doesn't cover. A page
-// step has to repeat it: HAFAS applies the product filter per request, not
-// from the continuation ref.
+// A page step has to repeat the options of the first search: HAFAS applies them
+// per request, not from the continuation ref.
 export async function findJourneys(
   from: JourneyEndpoint,
   to: JourneyEndpoint,
   query: JourneyQuery,
-  { regionalOnly = false }: { regionalOnly?: boolean } = {},
+  options: JourneyOptions = { regionalOnly: false, minChangeMinutes: 0 },
 ): Promise<JourneyPage> {
   const [resolvedFrom, resolvedTo] = await Promise.all([
     ensureEfaCoordinates(from),
@@ -358,7 +365,7 @@ export async function findJourneys(
       resolvedFrom,
       resolvedTo,
       query,
-      regionalOnly,
+      options,
       true,
     );
     if (outcome.kind === 'found') return outcome.page;
@@ -380,14 +387,7 @@ export async function findJourneys(
     let ownError: unknown;
     let ownEmpty = false;
     if (isNetworkAvailable(own)) {
-      const outcome = await attemptNetwork(
-        own,
-        resolvedFrom,
-        resolvedTo,
-        query,
-        regionalOnly,
-        false,
-      );
+      const outcome = await attemptNetwork(own, resolvedFrom, resolvedTo, query, options, false);
       if (outcome.kind === 'found') return outcome.page;
       if (outcome.kind === 'empty') ownEmpty = true;
       else if (outcome.kind === 'error') ownError = outcome.error;
@@ -397,7 +397,7 @@ export async function findJourneys(
     if (fallbacks.length > 0) {
       try {
         const pageResult = await runHedged(fallbacks, (network, signal) =>
-          attemptNetwork(network, resolvedFrom, resolvedTo, query, regionalOnly, false, signal),
+          attemptNetwork(network, resolvedFrom, resolvedTo, query, options, false, signal),
         );
         if (pageResult.journeys.length > 0 || ownEmpty) return pageResult;
       } catch (err) {
@@ -414,6 +414,6 @@ export async function findJourneys(
     throw new UpstreamTimeoutError(JOURNEYS_TIMEOUT_MS);
   }
   return runHedged(candidates, (network, signal) =>
-    attemptNetwork(network, resolvedFrom, resolvedTo, query, regionalOnly, false, signal),
+    attemptNetwork(network, resolvedFrom, resolvedTo, query, options, false, signal),
   );
 }

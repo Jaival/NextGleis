@@ -7,7 +7,17 @@ your regular stops to the home screen.
 > The departure board for *your* stop, with only *your* lines showing.
 
 Built with Expo (React Native) and TypeScript. Android is the main target; iOS
-and web also run.
+and web also run. Free, without ads or accounts. Get the Android `.apk` from the
+[latest release](https://github.com/Jaival/NextGleis/releases/latest).
+
+## Screenshots
+
+The app has two designs, and you choose one in Settings.
+
+| | Departure board | Plan | Connection |
+| --- | --- | --- | --- |
+| **Netzplan**: lines and stops, like a printed network map | <img src="docs/screenshots/netzplan-board.png" width="220" alt="Netzplan departure board for Berlin Alexanderplatz: each line drawn with its next departures as stops"> | <img src="docs/screenshots/netzplan-plan.png" width="220" alt="Netzplan route search from Berlin Alexanderplatz to Schloss Charlottenburg with five connections"> | <img src="docs/screenshots/netzplan-connection.png" width="220" alt="Netzplan connection with one change, its platforms and the time to change"> |
+| **Anzeiger**: rows on a board, like the display in a station hall | <img src="docs/screenshots/anzeiger-board.png" width="220" alt="Anzeiger departure board for Berlin Alexanderplatz: rows with time, line, destination and platform"> | <img src="docs/screenshots/anzeiger-plan.png" width="220" alt="Anzeiger route search from Berlin Alexanderplatz to Schloss Charlottenburg with a list of connections"> | <img src="docs/screenshots/anzeiger-connection.png" width="220" alt="Anzeiger connection with one change, its platforms and the time to change"> |
 
 ## Features
 
@@ -21,6 +31,11 @@ and web also run.
   changes, and see its delays before you leave
 - **Route search** from A to B, depart at / arrive by, with earlier and later
   connections
+- **Time to change trains**: show only connections that give you at least the
+  time you need at every change
+- **Home and Work**: set both stops, and Now shows the next connection home from
+  the stop nearest to you, or to work when you are at home
+- **Share a connection** as text
 - **Connection details**: tap a connection to see where to change, the platforms
   and the time to change
 - **Trip details**: tap a departure to see every stop it serves, with live times
@@ -65,15 +80,18 @@ backend in [`backend/`](backend/), which:
 ## Project structure
 
 ```
-app/            Screens (Expo Router): tabs, board/[evaNo], trip/[id], journey, onboarding
-components/     Reusable UI components
+app/            Screens (Expo Router): tabs (Now, Plan, Trips), board/[evaNo], trip/[id],
+                journey, place, settings, onboarding
+components/     Reusable UI components; anzeiger/ and netzplan/ hold each design's own
 lib/            API client, stores, theme, i18n, hooks, helpers
 types/          Shared app types
+test/           Unit tests for lib/
 assets/         Icons and splash images
 plugins/        Expo config plugins (Windows path-length fix)
 scripts/        Android emulator and local APK build helpers
 backend/        API proxy: api/ routes, lib/ (hafas, efa, cache, …), tests
-docs/           DevOps guide, Expo deployment guide, roadmap
+docs/           DevOps guide, Expo deployment guide, roadmap, research, screenshots
+plans/          Implementation plans and their status
 ```
 
 ## Getting started
@@ -214,6 +232,7 @@ Details on all of these are in [THINGS_TO_KNOW.md](THINGS_TO_KNOW.md).
 ## Further reading
 
 - [THINGS_TO_KNOW.md](THINGS_TO_KNOW.md): data sources, networks, caching, caveats
+- [DESIGN.md](DESIGN.md): layouts, colours, fonts and the decisions behind them
 - [docs/DEVOPS.md](docs/DEVOPS.md): environments, builds, CI/CD, releases, runbook
 - [docs/EXPO_DEPLOYMENT_GUIDE.md](docs/EXPO_DEPLOYMENT_GUIDE.md): general guide to shipping Expo apps
 - [docs/ROADMAP.md](docs/ROADMAP.md): what's done and what's next

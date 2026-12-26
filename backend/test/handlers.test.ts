@@ -678,6 +678,43 @@ describe('GET /api/journeys', () => {
     assert.equal(lastOptions?.laterThan, 'L|CTX|2');
   });
 
+  it('passes minChange upstream on first and later pages, and caches it apart', async () => {
+    const transferTimes: unknown[] = [];
+    setUpstream({
+      clientFor: stubHafas({
+        rmv: {
+          journeys: async (_from, _to, opts) => {
+            transferTimes.push(opts?.transferTime);
+            return { journeys: [] } as unknown as Awaited<
+              ReturnType<NonNullable<HafasClient['journeys']>>
+            >;
+          },
+        },
+      }),
+    });
+
+    const page = { from: 'rmv:3000010', to: 'rmv:3006907', later: 'rmv:L|CTX|2' };
+    for (const query of [page, { ...page, minChange: '10' }, { ...page, minChange: '15' }]) {
+      const mock = createMockRes();
+      await journeysHandler(createMockReq({ query }), mock.res);
+      assert.equal(mock.statusCode, 200);
+    }
+    const first = createMockRes();
+    await journeysHandler(
+      createMockReq({ query: { from: page.from, to: page.to, minChange: '5' } }),
+      first.res,
+    );
+    assert.equal(first.statusCode, 200);
+    assert.deepEqual(transferTimes, [0, 10, 15, 5]);
+
+    for (const minChange of ['abc', '-5', '5.5', '61']) {
+      const mock = createMockRes();
+      await journeysHandler(createMockReq({ query: { ...page, minChange } }), mock.res);
+      assert.equal(mock.statusCode, 400);
+    }
+    assert.equal(transferTimes.length, 4);
+  });
+
   it('enforces OPTIONS 204, POST 405, and caps oversized continuation refs and params with 400', async () => {
     let upstreamCalled = false;
     setUpstream({
