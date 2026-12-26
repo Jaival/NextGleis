@@ -194,10 +194,34 @@ export const de: Messages = {
 
   'journey.save': 'Diese Verbindung speichern',
   'journey.unsave': 'Diese Verbindung aus Reisen entfernen',
-  'journey.saveShort': 'Reise speichern',
+  'journey.saveShort': 'Speichern',
   'journey.saved': 'Gespeichert',
   'journey.shareShort': 'Teilen',
   'journey.share': 'Diese Verbindung teilen',
+
+  // Reminder to leave
+  'remind.title': 'Losgeh-Erinnerung',
+  'remind.short': 'Erinnern',
+  'remind.open': 'Ans Losgehen erinnern',
+  'remind.change': (time) => `Erinnerung um ${time}. Ändern`,
+  'remind.at': (time) => `Erinnerung um ${time}`,
+  'remind.before': 'Vor der Abfahrt',
+  'remind.beforeLabel': (minutes) => `${minutes} Minuten vor der Abfahrt`,
+  'remind.ownTime': 'Eigene Uhrzeit',
+  'remind.pickTime': 'Wählen',
+  'remind.set': (day, time, duration) => `Klingelt ${day} um ${time}, ${duration} vor der Abfahrt`,
+  'remind.none': 'Keine Erinnerung gesetzt',
+  'remind.past': 'Diese Uhrzeit ist schon vorbei',
+  'remind.delay':
+    'Kommt später eine Verspätung dazu, verschiebt sich die Erinnerung nur, solange die App offen ist.',
+  'remind.remove': 'Entfernen',
+  'remind.removeLabel': 'Erinnerung entfernen',
+  'remind.denied':
+    'Mitteilungen sind für NextGleis ausgeschaltet. Die App kann dich nicht erinnern.',
+  'remind.inexact': 'Erlaube genaue Wecker, sonst klingelt Android vielleicht eine Stunde zu spät.',
+  'remind.allow': 'Erlauben',
+  'remind.leave': (service) => `Zeit loszugehen: ${service}`,
+  'remind.cancelled': (service) => `Fällt aus: ${service}`,
 
   // Saved trips
   'trips.title': 'Reisen',

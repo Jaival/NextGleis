@@ -1,28 +1,28 @@
-# Handoff: plan 010, step 6 (reminder to leave)
+# Handoff: plan 010 is built
 
 Written 2026-12-26. Older notes: `docs/handoff/archive/`.
 
 ## Done
 
-- Step 1, saved trips: PR #40.
-- Step 2, tabs Now, Plan, Trips, with Settings as an icon: PR #41.
-- Step 3, colours and font pairs, Bahnsteig removed: PR #42.
-- Step 4, two layouts: PR #43. Each screen picks its components by `theme.skin` from
-  `components/anzeiger/` or `components/netzplan/`; the texts and labels both show are in `components/*Info.ts`.
-- Step 5, branch `feat/connection-tools`, one commit per slice: least change time (`minChange`), Home and Work
-  (`lib/places.ts`, `components/TakeMeThere.tsx`), share as text (`lib/shareText.ts`), toolbar on the connection
-  screen (`components/ConnectionToolbar*.tsx`).
+- Steps 1–5 are merged (PRs #40–#44) and released as 1.7.0.
+- Step 6, the reminder to leave, branch `feat/leave-reminder`. The rules are in `lib/savedTrips.ts` (tested), the
+  notifications in `lib/reminders.ts`, the sheet in `components/ReminderSheet.tsx`. `components/ReminderKeeper.tsx`
+  moves reminders with the delay and opens the trip on a tap, whatever screen is on top.
+- Roadmap 2.13 and 2.14 were already solved in PR #35.
 
 ## Next
 
-1. Merge `feat/connection-tools`, if that is not done yet. It changes `backend/`, so the merge deploys to
-   production. Do it before an app build that has the change time.
-2. Build step 6 of `plans/010-layouts-trips-and-features.md` on a new branch from `main`: the reminder to leave.
-   It needs `expo-notifications`, so it needs a new native build.
+1. Owner: review step 6. It adds two native modules (`expo-notifications`, `modules/exact-alarms`), so it needs a new
+   native build, not an update over the air.
+2. Owner: test it on a real phone, with the app closed and the phone locked for an hour or more. Battery savers of some
+   makers hold alarms back; the emulator can't show that.
+3. Owner: before the store release, update the privacy policy (proposed text is in the step 6 PR) and check what Play
+   Console asks about the exact-alarm permission.
 
 ## Open decisions
 
-None block step 6. All choices are recorded in `DESIGN.md` and plan 010.
+- Exact alarms: the sheet offers the "Alarms & reminders" setting, because Android may otherwise ring up to an hour
+  late. Without `modules/exact-alarms` and the warning in the sheet, reminders still work, but late.
 
 ## Gotchas
 
@@ -38,19 +38,17 @@ None block step 6. All choices are recorded in `DESIGN.md` and plan 010.
 - Emulator: run `bun run start` in `backend/` (port 3000), then start Metro with
   `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:3000`. Without it the app does not reach the local backend.
   A theme change needs up to 3 seconds before a screenshot in the dev build.
+- `adb shell dumpsys alarm` shows a reminder: `window=0` is exact, anything else may ring late.
 - A merge to `main` that touches `backend/` deploys to production.
 - The emulator gives no position until Google Location Accuracy is accepted. Take me home was tested with a fixed
   position in `lib/location.ts`, not committed.
 - `@expo/ui/jetpack-compose` may only be imported in `.android.tsx` files in `components/`, never in `app/`.
 - After a relaunch the dev launcher can stand in front of the app. Tap the server in its list, then open the link.
-- Not tested yet: TalkBack, iOS, and large system fonts with the new font pairs.
-- Still open outside plan 010: roadmap 2.13 and 2.14, and the owner-only "Batch H" list in
-  `docs/handoff/archive/2026-12-25.md`.
+- Not tested yet: TalkBack and iOS.
+- Still open outside plan 010: the owner-only "Batch H" list in `docs/handoff/archive/2026-12-25.md`.
 
 ## Read first
 
-1. `plans/010-layouts-trips-and-features.md`
+1. `docs/ROADMAP.md`
 2. `DESIGN.md`
-3. `docs/design/prototypes/colours-and-fonts.html` (the `A` and `B` renderers)
-4. `components/ConnectionToolbar.android.tsx` and `app/journey.tsx`
-5. `lib/savedTripsStore.ts` and `lib/savedTrips.ts`, for the departure to count from
+3. `THINGS_TO_KNOW.md`, "Reminder to leave"

@@ -13,12 +13,14 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/EmptyState';
+import { ReminderKeeper } from '@/components/ReminderKeeper';
 import { useT } from '@/lib/i18n';
 import { useFavoritesStore } from '@/lib/favoritesStore';
 import { useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { useNavigationTheme } from '@/lib/navigationTheme';
 import { setupNetworkStatusForQueries } from '@/lib/network';
 import { queryClient } from '@/lib/queryClient';
+import { CAN_REMIND } from '@/lib/reminders';
 import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
@@ -138,6 +140,7 @@ function RootLayout() {
                 <Stack.Screen name="settings" options={{ headerShown: true }} />
                 <Stack.Screen name="place" options={{ headerShown: true }} />
               </Stack>
+              {CAN_REMIND ? <ReminderKeeper /> : null}
             </ObserveErrorBoundary>
           </ThemeProvider>
           <StatusBar style={statusBarStyle} />

@@ -6,6 +6,7 @@ import type { JourneyCardProps } from '../JourneyCard';
 import { journeyInfo } from '../journeyInfo';
 import { LineBadge } from '../LineBadge';
 import { PressableScale } from '../PressableScale';
+import { ReminderTag } from '../ReminderTag';
 import { useT } from '@/lib/i18n';
 import { spacing, type Theme } from '@/lib/theme';
 import { formatTime } from '@/lib/time';
@@ -13,7 +14,7 @@ import { useTheme } from '@/lib/useTheme';
 
 // A connection as a line of the display: times, the lines in order, and the
 // platform to start from in the last column.
-export function ConnectionRow({ journey, now, onOpen, title }: JourneyCardProps) {
+export function ConnectionRow({ journey, now, onOpen, title, reminderAt }: JourneyCardProps) {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -24,6 +25,7 @@ export function ConnectionRow({ journey, now, onOpen, title }: JourneyCardProps)
     colors,
     t,
     title,
+    reminderAt,
   );
 
   return (
@@ -40,7 +42,11 @@ export function ConnectionRow({ journey, now, onOpen, title }: JourneyCardProps)
           <Text style={[styles.time, journey.cancelled && styles.struck]}>
             {formatTime(journey.departure)} – {formatTime(journey.arrival)}
           </Text>
-          <Text style={styles.meta}>{duration}</Text>
+          {reminderAt ? (
+            <ReminderTag at={reminderAt} />
+          ) : (
+            <Text style={styles.meta}>{duration}</Text>
+          )}
         </View>
         <View style={styles.lines}>
           {journey.legs

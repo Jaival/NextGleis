@@ -15,6 +15,7 @@ export function journeyInfo(
   t: Translate,
   // Where it goes, for a list that mixes connections between different stops.
   title?: string,
+  reminderAt?: string,
 ) {
   const status = departureStatus(
     { cancelled: journey.cancelled, delayMinutes: journey.departureDelayMinutes },
@@ -41,6 +42,7 @@ export function journeyInfo(
       : status.label,
     platformLabel(first?.departurePlatform, first?.plannedDeparturePlatform, t),
     hasNotices ? t('journey.hasNotices') : null,
+    reminderAt ? t('remind.at', formatTime(reminderAt)) : null,
     riding
       .map((leg) =>
         [leg.line, leg.kind ? serviceDescription(leg.kind, t) : null].filter(Boolean).join(', '),

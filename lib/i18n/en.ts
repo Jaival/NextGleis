@@ -192,6 +192,30 @@ export const en = {
   'journey.shareShort': 'Share',
   'journey.share': 'Share this connection',
 
+  // Reminder to leave
+  'remind.title': 'Reminder to leave',
+  'remind.short': 'Remind me',
+  'remind.open': 'Set a reminder to leave',
+  'remind.change': (time: string) => `Reminder at ${time}. Change it`,
+  'remind.at': (time: string) => `reminder at ${time}`,
+  'remind.before': 'Before departure',
+  'remind.beforeLabel': (minutes: number) => `${minutes} minutes before departure`,
+  'remind.ownTime': 'Own time',
+  'remind.pickTime': 'Choose',
+  'remind.set': (day: string, time: string, duration: string) =>
+    `Rings ${day} at ${time}, ${duration} before departure`,
+  'remind.none': 'No reminder set',
+  'remind.past': 'That time has already passed',
+  'remind.delay':
+    'If the train is delayed later on, the reminder moves only while the app is open.',
+  'remind.remove': 'Remove',
+  'remind.removeLabel': 'Remove the reminder',
+  'remind.denied': 'Notifications are off for NextGleis, so it cannot remind you.',
+  'remind.inexact': 'Allow exact alarms, or Android may ring up to an hour late.',
+  'remind.allow': 'Allow',
+  'remind.leave': (service: string) => `Time to leave: ${service}`,
+  'remind.cancelled': (service: string) => `Cancelled: ${service}`,
+
   // Saved trips
   'trips.title': 'Trips',
   'trips.emptyTitle': 'No saved trips',

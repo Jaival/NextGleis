@@ -116,9 +116,22 @@ export function formatWallDate(wall: string, language: Language): string {
 // "Now" as the same Berlin wall-clock string the backend sends, so the two
 // compare as plain strings.
 export function berlinNow(): string {
-  const parts = BERLIN_WALL_CLOCK_FORMATTER.formatToParts(new Date());
+  return berlinWall(new Date());
+}
+
+export function berlinWall(date: Date): string {
+  const parts = BERLIN_WALL_CLOCK_FORMATTER.formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value;
   return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:${part('second')}`;
+}
+
+// The other way round: the instant a wall-clock timestamp stands for, for what
+// the system has to do at that time. The offset is looked up twice, because the
+// first look is up to two hours off and can fall on the other side of a DST switch.
+export function berlinInstant(wall: string): Date {
+  const utc = Date.parse(`${wall}Z`);
+  const offset = (ms: number) => Date.parse(`${berlinWall(new Date(ms))}Z`) - ms;
+  return new Date(utc - offset(utc - offset(utc)));
 }
 
 // A wall-clock timestamp moved by some minutes — read as UTC on purpose, like

@@ -15,12 +15,14 @@ import { ConnectionBoard } from '@/components/anzeiger/ConnectionBoard';
 import { ConnectionToolbar, toolbarSpace } from '@/components/ConnectionToolbar';
 import { EmptyState } from '@/components/EmptyState';
 import { ConnectionMap } from '@/components/netzplan/ConnectionMap';
+import { ReminderSheet } from '@/components/ReminderSheet';
 import { departureStatus } from '@/lib/delay';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
 import { CHANGE_TIMES } from '@/lib/changeTimes';
 import { currentRideIndex, journeySteps } from '@/lib/journeySteps';
-import { savedTripId } from '@/lib/savedTrips';
+import { CAN_REMIND } from '@/lib/reminders';
+import { firstRide, rideDeparture, savedTripId, upcomingReminder } from '@/lib/savedTrips';
 import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { shareText } from '@/lib/shareText';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
@@ -176,7 +178,13 @@ function JourneyView({
   const t = useT();
   const language = useLanguage();
   const router = useRouter();
-  const isSaved = useSavedTripsStore((s) => s.trips.some((trip) => trip.id === tripId));
+  const saved = useSavedTripsStore((s) => s.trips.find((trip) => trip.id === tripId));
+  const isSaved = saved !== undefined;
+
+  const [reminding, setReminding] = useState(false);
+  const ride = journey && firstRide(journey);
+  const canRemind = CAN_REMIND && ride !== undefined && rideDeparture(ride) > now;
+  const reminderAt = saved && upcomingReminder(saved, now);
 
   const toggleSaved = () => {
     if (!journey || !tripId) return;
@@ -275,8 +283,19 @@ function JourneyView({
           <ConnectionToolbar
             saved={isSaved}
             onToggleSaved={toggleSaved}
+            onRemind={canRemind ? () => setReminding(true) : undefined}
+            reminder={reminderAt && formatTime(reminderAt)}
             onShare={CAN_SHARE ? share : undefined}
           />
+          {canRemind && tripId ? (
+            <ReminderSheet
+              visible={reminding}
+              journey={journey}
+              tripId={tripId}
+              now={now}
+              onClose={() => setReminding(false)}
+            />
+          ) : null}
         </>
       )}
     </View>

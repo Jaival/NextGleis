@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import type { Translate } from '../lib/i18n';
 import {
   addMinutes,
+  berlinInstant,
   berlinNow,
   formatClock,
   formatDay,
@@ -37,6 +38,16 @@ describe('addMinutes', () => {
   });
   it('uses wall-clock arithmetic and ignores the DST change by design', () => {
     assert.equal(addMinutes('2026-10-25T01:50', 30), '2026-10-25T02:20:00');
+  });
+});
+
+describe('berlinInstant', () => {
+  it('knows summer and winter time on both sides of each switch', () => {
+    const iso = (wall: string) => berlinInstant(wall).toISOString().slice(0, 16);
+    assert.equal(iso('2026-03-29T01:59:00'), '2026-03-29T00:59');
+    assert.equal(iso('2026-03-29T03:00:00'), '2026-03-29T01:00');
+    assert.equal(iso('2026-10-25T01:59:00'), '2026-10-24T23:59');
+    assert.equal(iso('2026-10-25T03:00:00'), '2026-10-25T02:00');
   });
 });
 

@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The rider grants it in the system settings. USE_EXACT_ALARM would need no
+       grant, but Google Play allows it only for alarm clocks and calendars. -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+</manifest>
