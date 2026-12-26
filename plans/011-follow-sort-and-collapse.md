@@ -7,9 +7,9 @@ Each step ships as its own PR and leaves the app usable.
 
 | Step | What | Release | Status |
 |------|------|---------|--------|
-| 1 | Collapsible sections on Now | 1.9.0 | IN REVIEW (#49; look at it on a screen before the merge, merge after 1.8.0) |
-| 2 | Sort order and a limit on changes in Plan | 1.9.0 | IN REVIEW (#50, stacked on #49; look at it on a screen before the merge, merge after 1.8.0; the merge deploys the backend) |
-| 3 | Help with a missed change | 1.9.0 | TODO |
+| 1 | Collapsible sections on Now | 1.9.0 | IN REVIEW (#49; seen in a browser, not on a phone; merge after 1.8.0) |
+| 2 | Sort order and a limit on changes in Plan | 1.9.0 | IN REVIEW (#50, stacked on #49; seen in a browser, not on a phone; merge after 1.8.0; the merge deploys the backend) |
+| 3 | Help with a missed change | 1.9.0 | IN PROGRESS (stacked on #50; the merge deploys the backend) |
 | 4 | Follow a trip inside the app, with the setting | 1.10.0 | TODO |
 | 5 | The live notification on Android | 1.10.0-beta.1, then 1.10.0 | TODO |
 
@@ -53,7 +53,8 @@ build on it.
 - A change with status `missed` (`lib/journeySteps.ts`) gets a button, in both layouts, that opens
   Plan with a new search: from the stop where the rider arrives, to the final destination, from the
   live arrival time there.
-- The rider picks a connection. The old trip stays saved.
+- The rider picks a connection. When it is saved, the app asks "Replace the old trip?". Replacing also
+  removes the old trip's reminder.
 - `JourneyLeg` has no stop ids today. The backend adds optional ids for both ends in `toLeg`
   (`backend/lib/hafas/normalize.ts`). Without them (older saved trips) there is no button.
 - `/routes` takes no time as a parameter today; it needs one.
@@ -62,6 +63,10 @@ build on it.
   rider arrives. This includes the first train of a trip.
 - hafas-client marks a ride as cancelled when the train skips either the stop where the rider gets on
   or the one where they get off (`parse/journey-leg.js`), so "cancelled" can mean a train that runs.
+  Such a train shows "Does not stop at X" and gets the same button.
+- A tight change (2 minutes or less) gets a quiet "Show the next option".
+- Some networks name the platform as the stop of a leg. A search from a platform adds a walk to every
+  train at another one, so the ids are those of the station.
 
 ## 4. Follow a trip inside the app
 
@@ -79,6 +84,8 @@ build on it.
 - On the train: line, next stop with its live time, stops until the rider gets off, a progress bar. At
   a change: next line, platform, minutes left.
 - It ends 5 minutes after the live arrival, or when the rider stops it.
+- For a rider who did not get off in time: a new search from the next stop of the train. Moved here from
+  step 3, because it needs the stops of the current ride.
 - The state (before, riding, changing, arrived) and the alerts of step 5 are pure functions in `lib/`
   with tests. Step 5 uses the same ones.
 
