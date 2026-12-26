@@ -7,7 +7,7 @@ Each step ships as its own PR and leaves the app usable.
 
 | Step | What | Release | Status |
 |------|------|---------|--------|
-| 1 | Collapsible sections on Now | 1.9.0 | TODO |
+| 1 | Collapsible sections on Now | 1.9.0 | IN REVIEW (#49; look at it on a screen before the merge, merge after 1.8.0) |
 | 2 | Sort order and a limit on changes in Plan | 1.9.0 | TODO |
 | 3 | Help with a missed change | 1.9.0 | TODO |
 | 4 | Follow a trip inside the app, with the setting | 1.10.0 | TODO |
