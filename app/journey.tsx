@@ -1,9 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   Platform,
   RefreshControl,
   ScrollView,
@@ -14,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConnectionBoard } from '@/components/anzeiger/ConnectionBoard';
+import { ConnectionToolbar, toolbarSpace } from '@/components/ConnectionToolbar';
 import { EmptyState } from '@/components/EmptyState';
 import { ConnectionMap } from '@/components/netzplan/ConnectionMap';
 import { departureStatus } from '@/lib/delay';
@@ -213,43 +212,7 @@ function JourneyView({
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen
-        options={{
-          title: t('journey.title'),
-          headerRight: () =>
-            journey ? (
-              <View style={styles.headerActions}>
-                {CAN_SHARE ? (
-                  <Pressable
-                    onPress={share}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('journey.share')}
-                    hitSlop={12}
-                  >
-                    <Ionicons
-                      name="share-social-outline"
-                      size={22}
-                      color={colors.headerForeground}
-                    />
-                  </Pressable>
-                ) : null}
-                <Pressable
-                  onPress={toggleSaved}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSaved }}
-                  accessibilityLabel={isSaved ? t('journey.unsave') : t('journey.save')}
-                  hitSlop={12}
-                >
-                  <Ionicons
-                    name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                    size={22}
-                    color={colors.headerForeground}
-                  />
-                </Pressable>
-              </View>
-            ) : null,
-        }}
-      />
+      <Stack.Screen options={{ title: t('journey.title') }} />
 
       {!journey ? (
         loading ? (
@@ -265,39 +228,54 @@ function JourneyView({
           />
         )
       ) : (
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
-          scrollIndicatorInsets={{ bottom: insets.bottom }}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              colors={[colors.primary]}
-              tintColor={colors.primary}
-            />
-          }
-        >
-          <View style={styles.inset}>
-            {note ? <Text style={styles.note}>{note}</Text> : null}
-            <Summary journey={journey} language={language} styles={styles} colors={colors} t={t} />
+        <>
+          <ScrollView
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: toolbarSpace(insets.bottom) + spacing.xl },
+            ]}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={[colors.primary]}
+                tintColor={colors.primary}
+              />
+            }
+          >
+            <View style={styles.inset}>
+              {note ? <Text style={styles.note}>{note}</Text> : null}
+              <Summary
+                journey={journey}
+                language={language}
+                styles={styles}
+                colors={colors}
+                t={t}
+              />
 
-            {/* One segment per ride; the ones already ridden are filled. */}
-            <View style={styles.progress} accessible={false}>
-              {rideSteps.map((stepIndex) => (
-                <View
-                  key={stepIndex}
-                  style={[
-                    styles.progressSegment,
-                    (current === -1 || stepIndex < current) && styles.progressDone,
-                  ]}
-                />
-              ))}
+              {/* One segment per ride; the ones already ridden are filled. */}
+              <View style={styles.progress} accessible={false}>
+                {rideSteps.map((stepIndex) => (
+                  <View
+                    key={stepIndex}
+                    style={[
+                      styles.progressSegment,
+                      (current === -1 || stepIndex < current) && styles.progressDone,
+                    ]}
+                  />
+                ))}
+              </View>
             </View>
-          </View>
-          <View style={theme.skin === 'netzplan' && styles.inset}>
-            <Connection steps={steps} current={current} now={now} onOpenTrip={openTrip} />
-          </View>
-        </ScrollView>
+            <View style={theme.skin === 'netzplan' && styles.inset}>
+              <Connection steps={steps} current={current} now={now} onOpenTrip={openTrip} />
+            </View>
+          </ScrollView>
+          <ConnectionToolbar
+            saved={isSaved}
+            onToggleSaved={toggleSaved}
+            onShare={CAN_SHARE ? share : undefined}
+          />
+        </>
       )}
     </View>
   );
@@ -356,7 +334,6 @@ function Summary({
 function createStyles({ colors, type, radii }: Theme) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    headerActions: { flexDirection: 'row', gap: spacing.xl },
     loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     content: { paddingTop: spacing.sm, gap: spacing.sm },
     // Netzplan's map keeps the margin; Anzeiger's table runs edge to edge.

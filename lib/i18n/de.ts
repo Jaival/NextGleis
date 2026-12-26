@@ -194,13 +194,16 @@ export const de: Messages = {
 
   'journey.save': 'Diese Verbindung speichern',
   'journey.unsave': 'Diese Verbindung aus Reisen entfernen',
+  'journey.saveShort': 'Reise speichern',
+  'journey.saved': 'Gespeichert',
+  'journey.shareShort': 'Teilen',
   'journey.share': 'Diese Verbindung teilen',
 
   // Saved trips
   'trips.title': 'Reisen',
   'trips.emptyTitle': 'Keine gespeicherten Reisen',
   'trips.emptyMessage':
-    'Öffne eine Verbindung in „Planen“ und tippe auf das Lesezeichen. Sie bleibt hier mit Datum, Zeiten und Gleisen.',
+    'Öffne eine Verbindung in „Planen“ und tippe auf „Reise speichern“. Sie bleibt hier mit Datum, Zeiten und Gleisen.',
   'trips.ends': (from, to) => `${from} → ${to}`,
   'trips.stale': (day, time) => `Keine Live-Daten. Letzter Stand: ${day}, ${time}.`,
 

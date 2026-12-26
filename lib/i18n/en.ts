@@ -187,13 +187,16 @@ export const en = {
 
   'journey.save': 'Save this connection',
   'journey.unsave': 'Remove this connection from Trips',
+  'journey.saveShort': 'Save trip',
+  'journey.saved': 'Saved',
+  'journey.shareShort': 'Share',
   'journey.share': 'Share this connection',
 
   // Saved trips
   'trips.title': 'Trips',
   'trips.emptyTitle': 'No saved trips',
   'trips.emptyMessage':
-    'Open a connection in Plan and tap the bookmark. It stays here with its date, times and platforms.',
+    'Open a connection in Plan and tap “Save trip”. It stays here with its date, times and platforms.',
   'trips.ends': (from: string, to: string) => `${from} → ${to}`,
   'trips.stale': (day: string, time: string) => `No live data. Last update: ${day}, ${time}.`,
 
