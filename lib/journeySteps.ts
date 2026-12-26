@@ -1,3 +1,4 @@
+import type { Translate } from './i18n';
 import type { Journey, JourneyLeg } from '@/types';
 
 // Where the rider gets off one service and onto the next.
@@ -96,6 +97,13 @@ export function currentRideIndex(steps: readonly JourneyStep[], now: string): nu
     (step) =>
       step.type === 'ride' && wallMs(step.leg.arrival, step.leg.arrivalDelayMinutes) > nowMs,
   );
+}
+
+// Why a cancelled ride can't be taken: the train does not run at all, or it only
+// leaves out the stop where the rider gets on or off.
+export function cancelledText(leg: JourneyLeg, t: Translate): string {
+  if (!leg.skippedStop) return t('status.cancelled');
+  return t('status.skipsStop', leg[leg.skippedStop]);
 }
 
 // One entry per ride, for the proportional bar on a connection card. A ride

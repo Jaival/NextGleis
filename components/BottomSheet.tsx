@@ -13,13 +13,22 @@ type Props = {
   action?: { label: string; onPress: () => void; accessibilityLabel?: string };
   // The full-width button at the bottom; closes the sheet when omitted.
   onDone?: () => void;
+  doneLabel?: string;
   onClose: () => void;
   children: ReactNode;
 };
 
 // A panel over the bottom of the screen, for a short choice that belongs to
 // the screen underneath. Tapping outside or the back button closes it.
-export function BottomSheet({ visible, title, action, onDone, onClose, children }: Props) {
+export function BottomSheet({
+  visible,
+  title,
+  action,
+  onDone,
+  doneLabel,
+  onClose,
+  children,
+}: Props) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
@@ -66,7 +75,7 @@ export function BottomSheet({ visible, title, action, onDone, onClose, children 
             haptic="light"
             style={styles.done}
           >
-            <Text style={styles.doneText}>{t('common.done')}</Text>
+            <Text style={styles.doneText}>{doneLabel ?? t('common.done')}</Text>
           </PressableScale>
         </View>
       </View>

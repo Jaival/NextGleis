@@ -112,6 +112,15 @@ export function toArrivalRow(arrival: Alternative): ArrivalRow | null {
   return { ...base, origin: placeName(arrival.origin) || (arrival.direction ?? '') };
 }
 
+// The id to search from this end of a leg. Addresses and points of interest have
+// none that a search takes. Some networks name the platform here: a search from
+// it would add a walk to every train at another one, so the station goes first.
+function legStopId(place: Leg['origin'], network: NetworkId): string | undefined {
+  if (!place?.id || place.type === 'location') return undefined;
+  const station = place.type === 'stop' ? place.station?.id : undefined;
+  return formatStopId({ network, id: station ?? place.id });
+}
+
 function toLeg(leg: Leg, network: NetworkId): JourneyLeg | null {
   const departure = leg.plannedDeparture ?? leg.departure;
   const arrival = leg.plannedArrival ?? leg.arrival;
@@ -120,6 +129,8 @@ function toLeg(leg: Leg, network: NetworkId): JourneyLeg | null {
   const base = {
     origin: placeName(leg.origin),
     destination: placeName(leg.destination),
+    originId: legStopId(leg.origin, network),
+    destinationId: legStopId(leg.destination, network),
     departure: wallClock(departure),
     arrival: wallClock(arrival),
   };
@@ -136,6 +147,11 @@ function toLeg(leg: Leg, network: NetworkId): JourneyLeg | null {
     direction: leg.direction ?? undefined,
     cancelled: Boolean(leg.cancelled),
   };
+  // hafas-client calls a leg cancelled when either end is, and leaves out the
+  // time of that end.
+  if (leg.cancelled && Boolean(leg.departure) !== Boolean(leg.arrival)) {
+    out.skippedStop = leg.departure ? 'destination' : 'origin';
+  }
   if (typeof leg.departureDelay === 'number')
     out.departureDelayMinutes = delayMinutes(leg.departureDelay);
   if (typeof leg.arrivalDelay === 'number')
