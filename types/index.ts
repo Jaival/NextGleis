@@ -174,6 +174,8 @@ export type SavedTrip = {
   id: string; // see savedTripId in lib/savedTrips.ts
   journey: Journey;
   updatedAt: string; // when `journey` was last heard, Berlin wall-clock
+  // Set when the rider wants to be reminded: this long before the first ride leaves.
+  reminderMinutes?: number;
 };
 
 export type ThemeMode = 'system' | 'light' | 'dark';

@@ -11,6 +11,8 @@ export type JourneyCardProps = {
   onOpen: (journey: Journey) => void;
   // Where it goes, for a list that mixes connections between different stops.
   title?: string;
+  // When its reminder rings, if it has one.
+  reminderAt?: string;
 };
 
 // One connection in a list, drawn by the design in use. Tapping opens the

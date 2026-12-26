@@ -1,7 +1,7 @@
-import { useLocales } from 'expo-localization';
+import { getLocales, useLocales, type Locale } from 'expo-localization';
 import { useMemo } from 'react';
 import { useSettingsStore } from '@/lib/settingsStore';
-import type { Language } from '@/types';
+import type { Language, LanguageSetting } from '@/types';
 import { de } from './de';
 import { en, type Messages } from './en';
 
@@ -22,11 +22,20 @@ function translator(language: Language): Translate {
 // German on a German-language device, English for everyone else: the app is
 // about German transit, and English is the most likely second language of a
 // visitor.
+function resolveLanguage(setting: LanguageSetting, locale: Locale | undefined): Language {
+  if (setting !== 'system') return setting;
+  return locale?.languageCode === 'de' ? 'de' : 'en';
+}
+
 export function useLanguage(): Language {
   const setting = useSettingsStore((s) => s.language);
   const [locale] = useLocales();
-  if (setting !== 'system') return setting;
-  return locale?.languageCode === 'de' ? 'de' : 'en';
+  return resolveLanguage(setting, locale);
+}
+
+// For text that is not on a screen, such as a notification.
+export function currentT(): Translate {
+  return translator(resolveLanguage(useSettingsStore.getState().language, getLocales()[0]));
 }
 
 // `useLocales` re-renders when the device language changes, so the whole UI

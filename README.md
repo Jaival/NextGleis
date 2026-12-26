@@ -35,6 +35,8 @@ The app has two designs, and you choose one in Settings.
   time you need at every change
 - **Home and Work**: set both stops, and Now shows the next connection home from
   the stop nearest to you, or to work when you are at home
+- **Reminder to leave**: 5 to 30 minutes before the first train, or at a time
+  you pick; it follows a delay while the app is open
 - **Share a connection** as text
 - **Connection details**: tap a connection to see where to change, the platforms
   and the time to change
@@ -85,6 +87,7 @@ app/            Screens (Expo Router): tabs (Now, Plan, Trips), board/[evaNo], t
 components/     Reusable UI components; anzeiger/ and netzplan/ hold each design's own
 lib/            API client, stores, theme, i18n, hooks, helpers
 types/          Shared app types
+modules/        Local native modules (exact alarms on Android)
 test/           Unit tests for lib/
 assets/         Icons and splash images
 plugins/        Expo config plugins (Windows path-length fix)
