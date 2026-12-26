@@ -26,7 +26,8 @@ The app has two designs, and you choose one in Settings.
   changes and disruption notices
 - **Line and direction filters**: tap a line chip to hide it, long-press to
   hide single directions
-- **Favorites**: save stops and routes, reorder them, open them in one tap
+- **Favorites**: save stops and routes, reorder them, open them in one tap; close
+  the sections of Now you do not need
 - **Saved trips**: keep one exact connection with its date, times, platforms and
   changes, and see its delays before you leave
 - **Route search** from A to B, depart at / arrive by, with earlier and later
