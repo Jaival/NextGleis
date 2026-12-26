@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { getJourneys, type JourneyQuery, type StopCoords } from './api';
 import { needsLongDistanceTicket } from './product';
-import type { Journey, MinChange } from '@/types';
+import type { Journey, MaxChanges, MinChange } from '@/types';
 
 // One search for connections. `when` null means "from now".
 export type JourneySearch = {
@@ -13,6 +13,7 @@ export type JourneySearch = {
   // Leave out trains the Deutschlandticket doesn't cover.
   regionalOnly: boolean;
   minChange: MinChange;
+  maxChanges: MaxChanges;
   fromCoords?: StopCoords;
   toCoords?: StopCoords;
 };
@@ -22,7 +23,17 @@ export type JourneySearch = {
 // the same cache entry, so opening a connection shows it at once and keeps it
 // up to date. `subscribed` false stops the polling for a screen out of view.
 export function useJourneys(
-  { fromId, toId, when, arrival, regionalOnly, minChange, fromCoords, toCoords }: JourneySearch,
+  {
+    fromId,
+    toId,
+    when,
+    arrival,
+    regionalOnly,
+    minChange,
+    maxChanges,
+    fromCoords,
+    toCoords,
+  }: JourneySearch,
   subscribed: boolean,
   options?: { staleTime?: number },
 ) {
@@ -35,10 +46,12 @@ export function useJourneys(
       when?.toISOString() ?? 'now',
       regionalOnly,
       minChange,
+      maxChanges,
     ],
     queryFn: ({ pageParam, signal }) =>
       getJourneys(fromId, toId, pageParam, regionalOnly, signal, {
         minChange,
+        maxChanges,
         fromCoords,
         toCoords,
       }),
@@ -57,7 +70,8 @@ export function useJourneys(
   // Neighbouring pages can repeat a connection where they meet. In
   // Deutschlandticket mode the backend already asks for regional trains only;
   // this catches a long-distance train a network files under a regional
-  // product.
+  // product. The limit on changes is the backend's too; the check
+  // here keeps the list right for a network that goes over it.
   const { data } = query;
   const journeys = useMemo(() => {
     const seen = new Set<string>();
@@ -70,11 +84,12 @@ export function useJourneys(
       ) {
         continue;
       }
+      if (maxChanges !== null && journey.transfers > maxChanges) continue;
       seen.add(journey.id);
       all.push(journey);
     }
     return all;
-  }, [data, regionalOnly]);
+  }, [data, regionalOnly, maxChanges]);
 
   return { query, journeys };
 }

@@ -188,6 +188,11 @@ export type LanguageSetting = 'system' | Language;
 // The least time to change trains, in minutes; 0 is no minimum.
 export type MinChange = 0 | 5 | 10 | 15;
 
+// The most changes a connection in Plan may have; null is no limit.
+export type MaxChanges = 0 | 1 | null;
+
+export type JourneySort = 'departure' | 'duration' | 'changes';
+
 export type PlaceKind = 'home' | 'work';
 
 // The sections of Now that close with a tap on their heading.
@@ -211,6 +216,8 @@ export type AppSettings = {
   deutschlandticket: boolean;
   // Every route search asks for at least this much time at each change.
   minChange: MinChange;
+  // The order of the connections in Plan.
+  journeySort: JourneySort;
   // The rider's own stops, for "Take me home" on Now.
   home: RecentStop | null;
   work: RecentStop | null;

@@ -2,7 +2,7 @@ import type { JourneyPage } from '../../types/index.js';
 import { locateEfa } from '../efa/resolve.js';
 import type { EfaStopRef } from '../efa/stopId.js';
 import { beginNetworkCall, isNetworkAvailable } from '../health.js';
-import { isClientHafasError } from '../http.js';
+import { isClientHafasError, isHafasError } from '../http.js';
 import type { Coordinates } from './geo.js';
 import {
   clientFor,
@@ -81,6 +81,8 @@ export type JourneyOptions = {
   regionalOnly: boolean;
   // The least time to change trains; 0 leaves it to the network.
   minChangeMinutes: number;
+  // The most changes a connection may have; absent means no limit.
+  maxChanges?: number;
 };
 
 function timeOptions(query: JourneyQuery) {
@@ -157,6 +159,7 @@ async function attemptNetwork(
         ...timeOptions(query),
         ...(options.regionalOnly ? { products: withoutLongDistance(network) } : {}),
         transferTime: options.minChangeMinutes,
+        ...(options.maxChanges !== undefined ? { transfers: options.maxChanges } : {}),
         results: JOURNEY_RESULTS,
         stopovers: false,
         remarks: true,
@@ -202,6 +205,11 @@ async function attemptNetwork(
       // HAFAS answered cleanly with a semantic error (e.g. H890 no connection,
       // H895 stops too close, H9380 same station) — the server is healthy.
       permit?.recordSuccess();
+      // Some networks answer "no direct connection" with H890 instead of an
+      // empty list. For the rider that is a result, not a failed search.
+      if (options.maxChanges !== undefined && isHafasError(err) && err.hafasCode === 'H890') {
+        return { kind: 'empty' };
+      }
       return { kind: 'error', error: err };
     }
     permit?.recordFailure(err);
