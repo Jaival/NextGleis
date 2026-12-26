@@ -18,9 +18,11 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { ChangeTimeControl } from '@/components/ChangeTimeControl';
 import { EmptyState } from '@/components/EmptyState';
 import { JourneyCard } from '@/components/JourneyCard';
+import { JourneySortSheet } from '@/components/JourneySortSheet';
 import { LoadMoreButton } from '@/components/LoadMoreButton';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { SearchField } from '@/components/SearchField';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { SettingsButton } from '@/components/SettingsButton';
 import { SignHeader } from '@/components/SignHeader';
 import { StationSearchResults } from '@/components/StationSearchResults';
@@ -29,12 +31,13 @@ import { routeId, useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { useFavoritesStore } from '@/lib/favoritesStore';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
+import { sortJourneys } from '@/lib/journeySort';
 import { findNearestStop, LocationUnavailableError } from '@/lib/location';
 import { filterRecentExcludingFavorites } from '@/lib/recentStops';
 import { useRecentStopsStore } from '@/lib/recentStopsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
-import { formatClock, formatDay } from '@/lib/time';
+import { formatClock, formatDay, formatWallDay } from '@/lib/time';
 import { useJourneys } from '@/lib/useJourneys';
 import { useNearbyStops } from '@/lib/useNearbyStops';
 import { useNow } from '@/lib/useNow';
@@ -44,7 +47,9 @@ import { useTheme } from '@/lib/useTheme';
 import type {
   FavoriteStation,
   Journey,
+  JourneySort,
   Language,
+  MaxChanges,
   MinChange,
   NearbyStop,
   RecentStop,
@@ -75,6 +80,23 @@ function tripTimeLabel(time: TripTime, language: Language, t: Translate): string
   const day = formatDay(time.when, language, t);
   const clock = formatClock(time.when, language);
   return time.arrival ? t('routes.arriveBy', day, clock) : t('routes.departAt', day, clock);
+}
+
+// `minutes` is the short text on the button or the full one for a screen reader.
+function changesLabel(
+  maxChanges: MaxChanges,
+  minChange: MinChange,
+  minutes: 'routes.changeAtLeast' | 'routes.changeAtLeastLabel',
+  t: Translate,
+): string {
+  // Without changes there is no change time to show.
+  if (maxChanges === 0) return t('routes.limitDirect');
+  return [
+    maxChanges === 1 ? t('routes.limitOneSet') : null,
+    minChange ? t(minutes, minChange) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function endLabels(end: End, t: Translate): { title: string; placeholder: string; role: string } {
@@ -132,8 +154,14 @@ export default function RoutesScreen() {
   const [tripTime, setTripTime] = useState<TripTime>(LEAVE_NOW);
   const [pickingTime, setPickingTime] = useState(false);
   const [pickingChange, setPickingChange] = useState(false);
+  const [pickingSort, setPickingSort] = useState(false);
+  // Not a setting: a forgotten "Direct only" would hide connections for no
+  // visible reason. A cleared search and a saved route start without it.
+  const [maxChanges, setMaxChanges] = useState<MaxChanges>(null);
   const deutschlandticket = useSettingsStore((s) => s.deutschlandticket);
   const minChange = useSettingsStore((s) => s.minChange);
+  const sort = useSettingsStore((s) => s.journeySort);
+  const changes = changesLabel(maxChanges, minChange, 'routes.changeAtLeast', t);
 
   // A saved route opened from Home arrives as params and replaces whatever
   // was on screen. Applied during render (rather than in an effect) so the
@@ -149,6 +177,7 @@ export default function RoutesScreen() {
     setFrom({ id: fromEva, name: fromName, ...parsedFromCoords });
     setTo({ id: toEva, name: toName, ...parsedToCoords });
     setTripTime(LEAVE_NOW);
+    setMaxChanges(null);
     setEditing(null);
   }
 
@@ -265,6 +294,7 @@ export default function RoutesScreen() {
     setFrom(null);
     setTo(null);
     setTripTime(LEAVE_NOW);
+    setMaxChanges(null);
     stopEditing();
   };
 
@@ -352,16 +382,23 @@ export default function RoutesScreen() {
           ) : null}
           <OptionButton
             icon="swap-horizontal"
-            label={
-              minChange === 0 ? t('routes.changeAnyTime') : t('routes.changeAtLeast', minChange)
-            }
-            accessibilityLabel={
-              minChange === 0
-                ? t('routes.changeAnyTime')
-                : t('routes.changeAtLeastLabel', minChange)
-            }
-            isSet={minChange !== 0}
+            label={changes || t('routes.limitTitle')}
+            accessibilityLabel={t(
+              'routes.limitButton',
+              changesLabel(maxChanges, minChange, 'routes.changeAtLeastLabel', t) ||
+                t('routes.changeAny'),
+            )}
+            isSet={changes !== ''}
             onPress={() => setPickingChange(true)}
+            styles={styles}
+            colors={colors}
+          />
+          <OptionButton
+            icon="funnel-outline"
+            label={t(`routes.sort.${sort}`)}
+            accessibilityLabel={t('routes.sortButton', t(`routes.sort.${sort}`))}
+            isSet={sort !== 'departure'}
+            onPress={() => setPickingSort(true)}
             styles={styles}
             colors={colors}
           />
@@ -431,6 +468,7 @@ export default function RoutesScreen() {
                 key={route.id}
                 onPress={() => {
                   tap.light();
+                  setMaxChanges(null);
                   setFrom({
                     id: route.fromEva,
                     name: route.fromName,
@@ -488,6 +526,8 @@ export default function RoutesScreen() {
           time={tripTime}
           regionalOnly={deutschlandticket}
           minChange={minChange}
+          maxChanges={maxChanges}
+          sort={sort}
           styles={styles}
           colors={colors}
         />
@@ -503,12 +543,29 @@ export default function RoutesScreen() {
       ) : null}
       <BottomSheet
         visible={pickingChange}
-        title={t('routes.changeTime')}
+        title={t('routes.limitTitle')}
         onClose={() => setPickingChange(false)}
       >
-        <Text style={styles.sheetText}>{t('routes.changeTimeText')}</Text>
-        <ChangeTimeControl />
+        <View style={styles.sheetGroup}>
+          <Text style={styles.sheetLabel}>{t('routes.limitLabel')}</Text>
+          <SegmentedControl
+            accessibilityLabel={t('routes.limitLabel')}
+            value={String(maxChanges)}
+            onChange={(value) => setMaxChanges(value === '0' ? 0 : value === '1' ? 1 : null)}
+            options={[
+              { value: 'null', label: t('routes.changeAny') },
+              { value: '1', label: t('routes.limitOne') },
+              { value: '0', label: t('routes.limitDirect') },
+            ]}
+          />
+        </View>
+        <View style={styles.sheetGroup}>
+          <Text style={styles.sheetLabel}>{t('routes.changeTime')}</Text>
+          <Text style={styles.sheetText}>{t('routes.changeTimeText')}</Text>
+          <ChangeTimeControl />
+        </View>
       </BottomSheet>
+      <JourneySortSheet visible={pickingSort} onClose={() => setPickingSort(false)} />
     </ScreenContainer>
   );
 }
@@ -758,6 +815,8 @@ function JourneyList({
   time,
   regionalOnly,
   minChange,
+  maxChanges,
+  sort,
   styles,
   colors,
 }: {
@@ -766,10 +825,13 @@ function JourneyList({
   time: TripTime;
   regionalOnly: boolean;
   minChange: MinChange;
+  maxChanges: MaxChanges;
+  sort: JourneySort;
   styles: Styles;
   colors: Colors;
 }) {
   const t = useT();
+  const language = useLanguage();
   const isFocused = useIsFocused();
   const now = useNow(isFocused);
   const fromCoords =
@@ -788,6 +850,7 @@ function JourneyList({
       arrival: time.arrival,
       regionalOnly,
       minChange,
+      maxChanges,
       fromCoords,
       toCoords,
     },
@@ -825,11 +888,18 @@ function JourneyList({
           ...(time.arrival ? { arrival: '1' } : {}),
           ...(regionalOnly ? { regional: '1' } : {}),
           ...(minChange ? { change: String(minChange) } : {}),
+          ...(maxChanges !== null ? { limit: String(maxChanges) } : {}),
         },
       });
     },
-    [from, to, time, regionalOnly, minChange],
+    [from, to, time, regionalOnly, minChange, maxChanges],
   );
+
+  const sorted = useMemo(() => sortJourneys(journeys, sort), [journeys, sort]);
+  const byTime = sort === 'departure';
+  // Out of time order, 08:10 tomorrow can stand above 23:40 today.
+  const showDays =
+    !byTime && new Set(journeys.map((journey) => journey.departure.slice(0, 10))).size > 1;
 
   const hasJourneys = journeys.length > 0;
   // Starting one page fetch cancels the other, so a quick tap on "Earlier"
@@ -854,11 +924,41 @@ function JourneyList({
     );
   }
 
+  const earlier =
+    hasJourneys && hasPreviousPage ? (
+      <LoadMoreButton
+        label={t('routes.earlier')}
+        direction="earlier"
+        loading={isFetchingPreviousPage}
+        disabled={isOffline || fetchingPage}
+        onPress={() => fetchPreviousPage()}
+      />
+    ) : null;
+  const later =
+    hasJourneys && hasNextPage ? (
+      <LoadMoreButton
+        label={t('routes.later')}
+        direction="later"
+        loading={isFetchingNextPage}
+        disabled={isOffline || fetchingPage}
+        onPress={() => fetchNextPage()}
+      />
+    ) : null;
+
   return (
     <FlatList
-      data={journeys}
+      // A new order starts at its top, not where the old one was scrolled to.
+      key={sort}
+      data={sorted}
       keyExtractor={(journey) => journey.id}
-      renderItem={({ item }) => <JourneyCard journey={item} now={now} onOpen={openJourney} />}
+      renderItem={({ item }) => (
+        <JourneyCard
+          journey={item}
+          now={now}
+          onOpen={openJourney}
+          title={showDays ? formatWallDay(item.departure, language, t) : undefined}
+        />
+      )}
       contentContainerStyle={styles.list}
       refreshControl={
         <RefreshControl
@@ -868,27 +968,13 @@ function JourneyList({
           tintColor={colors.primary}
         />
       }
-      ListHeaderComponent={
-        hasJourneys && hasPreviousPage ? (
-          <LoadMoreButton
-            label={t('routes.earlier')}
-            direction="earlier"
-            loading={isFetchingPreviousPage}
-            disabled={isOffline || fetchingPage}
-            onPress={() => fetchPreviousPage()}
-          />
-        ) : null
-      }
+      ListHeaderComponent={byTime ? earlier : null}
+      // Neither end of a sorted list is earlier or later than the other.
       ListFooterComponent={
-        hasJourneys && hasNextPage ? (
-          <LoadMoreButton
-            label={t('routes.later')}
-            direction="later"
-            loading={isFetchingNextPage}
-            disabled={isOffline || fetchingPage}
-            onPress={() => fetchNextPage()}
-          />
-        ) : null
+        <>
+          {byTime ? null : earlier}
+          {later}
+        </>
       }
       ListEmptyComponent={
         isOffline ? (
@@ -911,11 +997,15 @@ function JourneyList({
             icon="git-network-outline"
             title={t('routes.emptyTitle')}
             message={
-              minChange
-                ? t('routes.emptyMessageChange', minChange)
-                : time.when
-                  ? t('routes.emptyMessageAt')
-                  : t('routes.emptyMessage')
+              maxChanges === 0
+                ? t('routes.emptyLimitDirect')
+                : maxChanges === 1
+                  ? t('routes.emptyLimitOne')
+                  : minChange
+                    ? t('routes.emptyMessageChange', minChange)
+                    : time.when
+                      ? t('routes.emptyMessageAt')
+                      : t('routes.emptyMessage')
             }
           />
         )
@@ -1044,14 +1134,18 @@ function createStyles({ skin, colors, type, radii }: Theme) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
+      maxWidth: '100%',
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
       borderRadius: radii.pill,
       backgroundColor: colors.muted,
     },
     optionButtonPressed: { backgroundColor: colors.border },
-    optionText: { ...type.footnoteMedium, color: colors.mutedForeground },
+    // Wraps with large text instead of running off the screen.
+    optionText: { ...type.footnoteMedium, color: colors.mutedForeground, flexShrink: 1 },
     optionTextSet: { color: colors.primary },
+    sheetGroup: { gap: spacing.sm },
+    sheetLabel: { ...type.subheadMedium, color: colors.foreground },
     sheetText: { ...type.body, color: colors.mutedForeground },
     saved: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
     savedTitle: {

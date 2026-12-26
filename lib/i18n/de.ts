@@ -289,9 +289,23 @@ export const de: Messages = {
   'routes.changeTimeText':
     'Zeigt nur Verbindungen, bei denen du bei jedem Umstieg mindestens so viel Zeit hast.',
   'routes.changeAny': 'Beliebig',
-  'routes.changeAnyTime': 'Beliebige Umsteigezeit',
-  'routes.changeAtLeast': (minutes) => `Umstieg ab ${minutes} Min.`,
+  'routes.limitTitle': 'Umstiege',
+  'routes.limitLabel': 'Höchstzahl der Umstiege',
+  'routes.limitOne': 'Höchstens 1',
+  'routes.limitDirect': 'Nur direkt',
+  'routes.limitOneSet': 'Höchstens 1 Umstieg',
+  'routes.limitButton': (current) => `Umstiege: ${current}. Zum Ändern tippen.`,
+  'routes.emptyLimitDirect':
+    'Keine direkte Verbindung gefunden. Erlaube Umstiege oder versuch eine andere Zeit.',
+  'routes.emptyLimitOne':
+    'Keine Verbindung mit höchstens 1 Umstieg gefunden. Erlaube mehr Umstiege oder versuch eine andere Zeit.',
+  'routes.sort': 'Verbindungen sortieren',
+  'routes.sort.departure': 'Abfahrt',
+  'routes.sort.duration': 'Kürzeste Reisezeit',
+  'routes.sort.changes': 'Wenigste Umstiege',
+  'routes.sortButton': (current) => `Sortiert nach: ${current}. Zum Ändern tippen.`,
   'routes.changeAtLeastLabel': (minutes) => `Mindestens ${minutes} Minuten zum Umsteigen`,
+  'routes.changeAtLeast': (minutes) => `Umstieg ab ${minutes} Min.`,
   'routes.emptyMessageChange': (minutes) =>
     `Keine Verbindung lässt dir bei jedem Umstieg ${minutes} Minuten. Wähle eine kürzere Umsteigezeit.`,
   'routes.currentLocation': 'Aktueller Standort',

@@ -12,6 +12,8 @@ export type JourneysOptions = {
   // The least time for every change, in minutes. Like `regionalOnly` it has to
   // be the same for every page of one search.
   minChange?: number;
+  // The most changes, 0 for direct only. Also the same for every page.
+  maxChanges?: number | null;
   fromCoords?: StopCoords;
   toCoords?: StopCoords;
 };
@@ -40,6 +42,7 @@ export function journeysPath(
   ];
   if (regionalOnly) params.push(['regional', '1']);
   if (options?.minChange) params.push(['minChange', String(options.minChange)]);
+  if (options?.maxChanges != null) params.push(['maxChanges', String(options.maxChanges)]);
   if ('earlier' in query) params.push(['earlier', query.earlier]);
   else if ('later' in query) params.push(['later', query.later]);
   else if (query.when) {
