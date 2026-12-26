@@ -9,7 +9,7 @@ Each step ships as its own PR and leaves the app usable.
 |------|------|---------|--------|
 | 1 | Collapsible sections on Now | 1.9.0 | IN REVIEW (#49; seen in a browser, not on a phone; merge after 1.8.0) |
 | 2 | Sort order and a limit on changes in Plan | 1.9.0 | IN REVIEW (#50, stacked on #49; seen in a browser, not on a phone; merge after 1.8.0; the merge deploys the backend) |
-| 3 | Help with a missed change | 1.9.0 | IN PROGRESS (stacked on #50; the merge deploys the backend) |
+| 3 | Help with a missed change | 1.9.0 | IN REVIEW (#52, stacked on #50; seen in a browser, not on a phone; the merge deploys the backend) |
 | 4 | Follow a trip inside the app, with the setting | 1.10.0 | TODO |
 | 5 | The live notification on Android | 1.10.0-beta.1, then 1.10.0 | TODO |
 

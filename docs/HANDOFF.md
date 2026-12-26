@@ -5,19 +5,16 @@ Written 2026-12-26. Older notes: `docs/handoff/archive/`.
 ## Done
 
 - Steps 1–5 are merged (PRs #40–#44) and released as 1.7.0.
-- Step 6, the reminder to leave, branch `feat/leave-reminder`. The rules are in `lib/savedTrips.ts` (tested), the
+- Step 6, the reminder to leave, is merged (PR #46), tested by the owner on a real phone and goes out as 1.8.0. The
+  privacy policy covers it. The rules are in `lib/savedTrips.ts` (tested), the
   notifications in `lib/reminders.ts`, the sheet in `components/ReminderSheet.tsx`. `components/ReminderKeeper.tsx`
   moves reminders with the delay and opens the trip on a tap, whatever screen is on top.
 - Roadmap 2.13 and 2.14 were already solved in PR #35.
 
 ## Next
 
-1. Owner: review step 6. It adds two native modules (`expo-notifications`, `modules/exact-alarms`), so it needs a new
-   native build, not an update over the air.
-2. Owner: test it on a real phone, with the app closed and the phone locked for an hour or more. Battery savers of some
-   makers hold alarms back; the emulator can't show that.
-3. Owner: before the store release, update the privacy policy (proposed text is in the step 6 PR) and check what Play
-   Console asks about the exact-alarm permission.
+1. Plan 011 (`plans/011-follow-sort-and-collapse.md`): steps 1–3 are in review and go out as 1.9.0.
+2. Owner: before the store release, check what Play Console asks about the exact-alarm permission.
 
 ## Open decisions
 
