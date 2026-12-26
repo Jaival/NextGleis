@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { RailCell, RailLine, type Track } from './RailCell';
 import {
@@ -12,9 +12,10 @@ import {
 } from '../journeyStepInfo';
 import { LineBadge } from '../LineBadge';
 import { NoticeLine } from '../NoticeLine';
+import { RebookButton } from '../RebookButton';
 import { TIME_WIDTH, TimeCell } from '../TimeCell';
 import { useT } from '@/lib/i18n';
-import type { JourneyStep, Transfer } from '@/lib/journeySteps';
+import { cancelledText, type JourneyStep, type Transfer } from '@/lib/journeySteps';
 import { productKind } from '@/lib/product';
 import { spacing, type Theme } from '@/lib/theme';
 import { formatDuration, minutesBetween } from '@/lib/time';
@@ -29,7 +30,14 @@ function trackOf(step: JourneyStep | undefined): Track | undefined {
 
 // A connection as its own network map, read from top to bottom: times on the
 // left, the line with its stops, and what to do at each on the right.
-export function ConnectionMap({ steps, current, now, onOpenTrip }: ConnectionProps) {
+export function ConnectionMap({
+  steps,
+  current,
+  now,
+  onOpenTrip,
+  rebookings,
+  onRebook,
+}: ConnectionProps) {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -39,10 +47,12 @@ export function ConnectionMap({ steps, current, now, onOpenTrip }: ConnectionPro
     <View>
       {steps.map((step, index) => {
         const passed = isPassed(index, current) && styles.passed;
+        const rebooking = rebookings.get(index);
+        const rebook = rebooking ? <RebookButton rebooking={rebooking} onPress={onRebook} /> : null;
         if (step.type === 'transfer') {
           return (
             <View key={index} style={passed}>
-              <Change transfer={step.transfer} />
+              <Change transfer={step.transfer}>{rebook}</Change>
             </View>
           );
         }
@@ -99,7 +109,7 @@ export function ConnectionMap({ steps, current, now, onOpenTrip }: ConnectionPro
                 </View>
                 {isNow ? <Text style={styles.now}>{nowText(leg, now, t)}</Text> : null}
                 {leg.cancelled ? (
-                  <Text style={styles.cancelled}>{t('status.cancelled')}</Text>
+                  <Text style={styles.cancelled}>{cancelledText(leg, t)}</Text>
                 ) : null}
                 {leg.notices?.map((notice) => (
                   <NoticeLine key={notice.text} notice={notice} lines={4} />
@@ -110,6 +120,13 @@ export function ConnectionMap({ steps, current, now, onOpenTrip }: ConnectionPro
                 plannedPlatform={leg.plannedDeparturePlatform}
               />
             </Pressable>
+            {rebook ? (
+              <View style={styles.row}>
+                <View style={styles.noTime} />
+                <RailLine track={line} />
+                <View style={styles.rebook}>{rebook}</View>
+              </View>
+            ) : null}
             <View style={styles.row} accessible accessibilityLabel={exitLabel(leg, t)}>
               <View style={styles.time}>
                 <TimeCell
@@ -134,7 +151,7 @@ export function ConnectionMap({ steps, current, now, onOpenTrip }: ConnectionPro
   );
 }
 
-function Change({ transfer }: { transfer: Transfer }) {
+function Change({ transfer, children }: { transfer: Transfer; children: ReactNode }) {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -152,6 +169,7 @@ function Change({ transfer }: { transfer: Transfer }) {
         {platforms ? <Text style={styles.meta}>{platforms}</Text> : null}
         {walk ? <Text style={styles.meta}>{walk}</Text> : null}
         {warning ? <Text style={[styles.changeTitle, { color: tint }]}>{warning}</Text> : null}
+        {children}
       </View>
     </View>
   );
@@ -202,6 +220,7 @@ function createStyles({ colors, type, radii }: Theme) {
     time: { paddingTop: spacing.sm },
     noTime: { width: TIME_WIDTH },
     middle: { flex: 1, minWidth: 0, gap: spacing.xs, paddingVertical: spacing.sm },
+    rebook: { flex: 1, minWidth: 0, paddingBottom: spacing.lg },
     // Leaves a stretch of the line in sight between its two stops.
     boarding: { paddingBottom: spacing.xl },
     stop: { ...type.headline, color: colors.foreground },

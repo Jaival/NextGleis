@@ -91,6 +91,10 @@ export type JourneyLeg = {
   walking: boolean;
   origin: string;
   destination: string;
+  // "<network>:<id>", the id of a stop search. Missing for a place that is not a
+  // stop, and on trips saved by an app that did not know the field yet.
+  originId?: string;
+  destinationId?: string;
   departure: string; // scheduled, Europe/Berlin wall-clock
   arrival: string;
   departureDelayMinutes?: number;
@@ -104,6 +108,8 @@ export type JourneyLeg = {
   direction?: string;
   distance?: number; // metres, walking legs only
   cancelled: boolean;
+  // Set on a cancelled leg whose train runs but leaves out one of its two ends.
+  skippedStop?: 'origin' | 'destination';
   notices?: Notice[];
   // "<network>:<HAFAS trip id>" for GET /api/trip: every stop of this leg's
   // service. Riding legs only, where the network gives one.
