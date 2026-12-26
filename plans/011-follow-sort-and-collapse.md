@@ -57,7 +57,11 @@ build on it.
 - `JourneyLeg` has no stop ids today. The backend adds optional ids for both ends in `toLeg`
   (`backend/lib/hafas/normalize.ts`). Without them (older saved trips) there is no button.
 - `/routes` takes no time as a parameter today; it needs one.
-- Open: a cancelled ride does not count as a missed change. Ask the owner before giving it the button.
+- Decided by the owner on 2026-12-26: a cancelled train gets the button too, and there is an option for
+  a train the rider missed. Both search from the stop where that train leaves, not from where the
+  rider arrives. This includes the first train of a trip.
+- hafas-client marks a ride as cancelled when the train skips either the stop where the rider gets on
+  or the one where they get off (`parse/journey-leg.js`), so "cancelled" can mean a train that runs.
 
 ## 4. Follow a trip inside the app
 
