@@ -1,5 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppSettings, FavoriteRoute, FavoriteStation, RecentStop, SavedTrip } from '@/types';
+import type {
+  AppSettings,
+  FavoriteRoute,
+  FavoriteStation,
+  NowSection,
+  RecentStop,
+  SavedTrip,
+} from '@/types';
 import { CHANGE_TIMES } from './changeTimes';
 import { COLOR_FAMILIES, COLOR_STRENGTHS, SKINS } from './palettes';
 import { FONT_PAIRS } from './theme';
@@ -10,6 +17,8 @@ const FAVORITE_ROUTES_KEY = 'favoriteRoutes';
 const RECENT_STOPS_KEY = 'recentStops';
 const SAVED_TRIPS_KEY = 'savedTrips';
 const SETTINGS_KEY = 'settings';
+
+const NOW_SECTIONS: NowSection[] = ['nearby', 'stations', 'routes'];
 
 // A half-written or hand-edited value would otherwise throw out of JSON.parse
 // and reject the hydrate() call that awaits it. The root layout holds the
@@ -85,6 +94,7 @@ const defaultSettings: AppSettings = {
   minChange: 0,
   home: null,
   work: null,
+  closedSections: [],
   locationEnabled: true,
   diagnosticsEnabled: true,
 };
@@ -115,6 +125,9 @@ export async function getSettings(): Promise<AppSettings> {
     minChange: known(CHANGE_TIMES, settings.minChange, defaultSettings.minChange),
     home: place(settings.home),
     work: place(settings.work),
+    closedSections: Array.isArray(settings.closedSections)
+      ? NOW_SECTIONS.filter((section) => settings.closedSections.includes(section))
+      : [],
   };
 }
 

@@ -9,6 +9,7 @@ import type {
   FontPair,
   LanguageSetting,
   MinChange,
+  NowSection,
   PlaceKind,
   RecentStop,
   Skin,
@@ -52,6 +53,7 @@ type SettingsState = AppSettings & {
   setDeutschlandticket: (deutschlandticket: boolean) => Promise<void>;
   setMinChange: (minChange: MinChange) => Promise<void>;
   setPlace: (kind: PlaceKind, stop: RecentStop | null) => Promise<void>;
+  toggleSection: (section: NowSection) => Promise<void>;
   setLocationEnabled: (locationEnabled: boolean) => Promise<void>;
   setDiagnosticsEnabled: (diagnosticsEnabled: boolean) => Promise<void>;
 };
@@ -74,6 +76,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       minChange,
       home,
       work,
+      closedSections,
       locationEnabled,
       diagnosticsEnabled,
     } = get();
@@ -90,6 +93,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       minChange,
       home,
       work,
+      closedSections,
       locationEnabled,
       diagnosticsEnabled,
     });
@@ -108,6 +112,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     minChange: 0,
     home: null,
     work: null,
+    closedSections: [],
     locationEnabled: true,
     diagnosticsEnabled: true,
     hydrated: false,
@@ -150,6 +155,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setMinChange: (minChange) => update({ minChange }),
 
     setPlace: (kind, stop) => update(kind === 'home' ? { home: stop } : { work: stop }),
+
+    toggleSection: (section) => {
+      const closed = get().closedSections;
+      return update({
+        closedSections: closed.includes(section)
+          ? closed.filter((other) => other !== section)
+          : [...closed, section],
+      });
+    },
 
     setLocationEnabled: (locationEnabled) => update({ locationEnabled }),
 
