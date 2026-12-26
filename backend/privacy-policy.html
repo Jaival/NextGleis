@@ -37,10 +37,15 @@
 
   <h2>What's stored on your device</h2>
   <p>
-    Your favorite stations and routes, your saved trips, your home and work stops, and any per-station line filters you set, are stored
+    Your favorite stations and routes, your saved trips, the reminders you set, your home and work stops, and any per-station line filters you set, are stored
     locally on your device only, using standard on-device storage (AsyncStorage). These lists are never uploaded to
     us or to any third party. They stay on your device until you remove them, clear the
     app's storage, or uninstall the app.
+  </p>
+  <p>
+    If you set a reminder to leave, your phone schedules the notification itself. We use no push
+    service for it, and the reminder is not sent to us or to anyone else. Removing the reminder
+    or the trip cancels it.
   </p>
 
   <h2>What's sent over the network</h2>
@@ -50,8 +55,8 @@
     backend server. The backend relays it to the public journey planners of German transport
     networks (and, for stations saved in older versions of the app, possibly to Deutsche Bahn's
     Timetables API) to fetch schedule and delay information, and returns the result to the
-    app. To show current delays for a trip you saved, the app sends that connection's ID the
-    same way; the server does not keep a list of saved trips. If you set a home or work stop,
+    app. To show current delays for a trip you saved, and to move its reminder with a delay while
+    the app is open, the app sends that connection's ID the same way; the server does not keep a list of saved trips. If you set a home or work stop,
     the app looks up a route from the stop nearest to you to that stop. The request contains
     the two stops, but does not say that one of them is your home or work. No account identifiers, device identifiers, or personal data
     are attached to these requests beyond what's technically necessary to make the network
@@ -78,6 +83,14 @@
     NextGleis's backend does not log or store your search queries or requests beyond a short
     cache (at most a few minutes for searches, boards, and routes, and up to a day for the
     position of a stop) used to avoid overloading the upstream data sources.
+  </p>
+
+  <h2>Notifications and alarms (optional)</h2>
+  <p>
+    NextGleis asks for permission to send notifications when you first set a reminder, and uses
+    it only for the reminders you set. On Android, the "Alarms &amp; reminders" setting lets a
+    reminder ring on time. The app works without both, and you can revoke them at any time in
+    your device's settings.
   </p>
 
   <h2>Error reports and start-up times</h2>
