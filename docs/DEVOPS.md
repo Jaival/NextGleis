@@ -39,13 +39,13 @@ There are two deployable units, and they ship independently:
 - **Caching.** Every search fans out to ~14 networks. The proxy caches results
   (search 5 min, boards 25 s, routes 60 s, stop positions 1 day) so the
   networks see far fewer requests than users make.
-- **A stable contract.** The app knows six JSON endpoints (stations, nearby,
-  board, arrivals, trip, journeys). Upstream formats (HAFAS, EFA, DB XML) are
+- **A stable contract.** The app knows seven JSON endpoints (stations, nearby,
+  board, arrivals, trip, journeys, journey). Upstream formats (HAFAS, EFA, DB XML) are
   normalized server-side.
 
 ### Why Vercel
 
-The backend is six stateless HTTP handlers. Vercel runs each `api/*.ts` file
+The backend is seven stateless HTTP handlers. Vercel runs each `api/*.ts` file
 as a function with no server to manage, has a free tier that fits this load,
 and gives preview deployments per branch. `backend/lib/http.ts` uses small
 local types rather than `@vercel/node`, so the code isn't tied to Vercel; the

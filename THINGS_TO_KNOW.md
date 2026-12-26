@@ -255,26 +255,27 @@ Left out:
 
 ## Backend tests
 
-- `npm test` in `backend/` runs the unit tests in `backend/test/` with Node's
-  built-in test runner, straight from TypeScript. CI runs them too.
+- `bun run test` in `backend/` runs the unit tests in `backend/test/` with
+  `bun test`, straight from TypeScript. CI runs them too.
 - `backend/ts-resolve.mjs` points the sources' `./x.js` imports at the `.ts`
-  files; the dev server and the tests both load it.
+  files when the backend runs on Node. Bun does that by itself.
 
 ## Running the backend locally
 
-- Run `npm start` in `backend/`. It serves the API on `http://localhost:3000`,
-  which is where the app looks by default. It needs Node 22.18 or later.
+- Run `bun run start` in `backend/`. It serves the API on
+  `http://localhost:3000`, which is where the app looks by default.
 - It uses `backend/dev-server.mjs`, a small stand-in for `vercel dev` that
   needs no Vercel CLI or account. It follows the same `api/` routes, restarts
   when a file changes, and reads `backend/.env` if there is one.
-- `npm run start:vercel` still runs the real `vercel dev`. For that, install
+- `bun run start:vercel` still runs the real `vercel dev`. For that, install
   the CLI with `npm i -g vercel` and link the project first. Don't add
   `vercel` to the backend's own dependencies: it brings back the audit warnings
   below.
 
 ## Security warnings
 
-`npm audit` in `backend/` reports no issues.
+CI runs `bun audit --prod --audit-level=high` in `backend/`, which checks only
+what gets deployed.
 
 - It used to report 5, all from `@vercel/node` and its dependencies
   (`path-to-regexp`, `undici`, `ajv`). Every release of that package from 2.1.1
@@ -285,5 +286,5 @@ Left out:
   `res.status()` and `res.json()` whether or not the package is installed.
 - `@types/node` is now a direct dev dependency, because it used to come in
   through `@vercel/node`.
-- If a new warning shows up, run `npm audit --omit=dev` first. That checks only
-  what gets deployed.
+- If plain `bun audit` shows a new warning, run it with `--prod` first, to see
+  whether the package is deployed at all.
