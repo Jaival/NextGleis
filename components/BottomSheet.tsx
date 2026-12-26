@@ -10,7 +10,7 @@ type Props = {
   visible: boolean;
   title: string;
   // A text button opposite the title, e.g. "Now" or "Show all".
-  action?: { label: string; onPress: () => void };
+  action?: { label: string; onPress: () => void; accessibilityLabel?: string };
   // The full-width button at the bottom; closes the sheet when omitted.
   onDone?: () => void;
   onClose: () => void;
@@ -47,7 +47,12 @@ export function BottomSheet({ visible, title, action, onDone, onClose, children 
               {title}
             </Text>
             {action ? (
-              <Pressable onPress={action.onPress} accessibilityRole="button" hitSlop={12}>
+              <Pressable
+                onPress={action.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={action.accessibilityLabel}
+                hitSlop={12}
+              >
                 <Text style={styles.action}>{action.label}</Text>
               </Pressable>
             ) : null}

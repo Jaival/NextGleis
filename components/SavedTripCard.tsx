@@ -6,6 +6,7 @@ import { JourneyCard } from './JourneyCard';
 import { NextTripLine } from './netzplan/NextTripLine';
 import { useLanguage, useT } from '@/lib/i18n';
 import { spacing, type Theme } from '@/lib/theme';
+import { upcomingReminder } from '@/lib/savedTrips';
 import { formatTime, formatWallDay } from '@/lib/time';
 import { useSavedTripUpdates } from '@/lib/useSavedTrip';
 import { useTheme } from '@/lib/useTheme';
@@ -31,13 +32,14 @@ export function SavedTripCard({
   const language = useLanguage();
   const { isError, fetchStatus } = useSavedTripUpdates(trip, now, subscribed);
   const { journey, updatedAt } = trip;
+  const reminderAt = upcomingReminder(trip, now);
   const onOpen = () => router.push({ pathname: '/journey', params: { saved: trip.id } });
   const NextTrip = theme.skin === 'anzeiger' ? NextTripSign : NextTripLine;
 
   return (
     <View>
       {asNext ? (
-        <NextTrip journey={journey} now={now} onOpen={onOpen} />
+        <NextTrip journey={journey} now={now} onOpen={onOpen} reminderAt={reminderAt} />
       ) : (
         <JourneyCard
           journey={journey}
@@ -48,6 +50,7 @@ export function SavedTripCard({
             journey.legs.at(-1)?.destination ?? '',
           )}
           onOpen={onOpen}
+          reminderAt={reminderAt}
         />
       )}
       {isError || fetchStatus === 'paused' ? (

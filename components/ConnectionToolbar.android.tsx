@@ -1,5 +1,11 @@
 import { Host } from '@expo/ui';
-import { HorizontalFloatingToolbar, Icon, Text, TextButton } from '@expo/ui/jetpack-compose';
+import {
+  HorizontalFloatingToolbar,
+  Icon,
+  IconButton,
+  Text,
+  TextButton,
+} from '@expo/ui/jetpack-compose';
 import { padding, semantics } from '@expo/ui/jetpack-compose/modifiers';
 import { StyleSheet, useWindowDimensions, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +13,8 @@ import type { ConnectionToolbarProps } from './ConnectionToolbar';
 import { useT } from '@/lib/i18n';
 import { spacing } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
+import bell from '@/assets/icons/bell.xml';
+import bellFilled from '@/assets/icons/bell_filled.xml';
 import bookmark from '@/assets/icons/bookmark.xml';
 import bookmarkFilled from '@/assets/icons/bookmark_filled.xml';
 import shareIcon from '@/assets/icons/share.xml';
@@ -23,7 +31,13 @@ export const toolbarSpace = (bottomInset: number) => bottomInset + HEIGHT + spac
 
 // What the rider can do with a connection: Material's floating toolbar over the
 // bottom of the screen.
-export function ConnectionToolbar({ saved, onToggleSaved, onShare }: ConnectionToolbarProps) {
+export function ConnectionToolbar({
+  saved,
+  onToggleSaved,
+  onRemind,
+  reminder,
+  onShare,
+}: ConnectionToolbarProps) {
   const { colors, type } = useTheme();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -63,7 +77,24 @@ export function ConnectionToolbar({ saved, onToggleSaved, onShare }: ConnectionT
             saved ? t('journey.unsave') : t('journey.save'),
             onToggleSaved,
           )}
-          {onShare ? action(shareIcon, t('journey.shareShort'), t('journey.share'), onShare) : null}
+          {onRemind
+            ? action(
+                reminder ? bellFilled : bell,
+                reminder ?? t('remind.short'),
+                reminder ? t('remind.change', reminder) : t('remind.open'),
+                onRemind,
+              )
+            : null}
+          {/* Icon only: three labels are too wide for a 360 dp screen. */}
+          {onShare ? (
+            <IconButton
+              onClick={onShare}
+              colors={{ contentColor: colors.primaryForeground }}
+              modifiers={[semantics({ contentDescription: t('journey.share') })]}
+            >
+              <Icon source={shareIcon} size={20} />
+            </IconButton>
+          ) : null}
         </HorizontalFloatingToolbar>
       </Host>
     </View>

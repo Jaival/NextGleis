@@ -5,7 +5,9 @@ import {
   createSavedTripsStore,
   hasLiveData,
   isTripOver,
+  minutesBeforeDeparture,
   nextSavedTrip,
+  reminderTime,
   sanitizeSavedTrips,
   savedTripDays,
   savedTripId,
@@ -115,17 +117,108 @@ describe('sanitizeSavedTrips', () => {
   });
 });
 
+// Leaves this many minutes late.
+const late = (minutes: number): Journey => ({
+  ...evening,
+  departureDelayMinutes: minutes,
+  legs: [{ ...evening.legs[0]!, departureDelayMinutes: minutes }],
+});
+
+describe('reminderTime', () => {
+  it('counts from the first train, not from the walk to it, and with its delay', () => {
+    const walk = {
+      walking: true,
+      cancelled: false,
+      origin: 'Home',
+      destination: 'Frankfurt Hbf',
+      departure: '2026-11-12T19:20:00',
+      arrival: '2026-11-12T19:36:00',
+    };
+    const trip = (j: Journey) => ({ ...saved({ ...j, legs: [walk, ...j.legs] }) });
+    assert.equal(reminderTime({ ...trip(evening), reminderMinutes: 10 }), '2026-11-12T19:26:00');
+    assert.equal(reminderTime({ ...trip(late(7)), reminderMinutes: 10 }), '2026-11-12T19:33:00');
+    assert.equal(reminderTime(trip(evening)), undefined);
+  });
+});
+
+describe('minutesBeforeDeparture', () => {
+  it('takes a clock time after the departure as the evening before', () => {
+    assert.equal(minutesBeforeDeparture('2026-11-13T00:20:00', '23:50'), 30);
+    assert.equal(minutesBeforeDeparture('2026-11-13T10:20:00', '09:00'), 80);
+  });
+});
+
 describe('createSavedTripsStore', () => {
   function setup(stored: unknown = []) {
     const writes: SavedTrip[][] = [];
-    const store = createSavedTripsStore({
-      load: async () => stored,
-      save: async (trips) => {
-        writes.push(trips);
+    // What the system was told: when to ring, or 'cancel'.
+    const alarms: string[] = [];
+    const store = createSavedTripsStore(
+      {
+        load: async () => stored,
+        save: async (trips) => {
+          writes.push(trips);
+        },
       },
-    });
-    return { store, writes };
+      {
+        schedule: async (_trip, at) => {
+          alarms.push(at.slice(11, 16));
+        },
+        cancel: async () => {
+          alarms.push('cancel');
+        },
+      },
+    );
+    return { store, writes, alarms };
   }
+
+  it('saves the trip with its reminder and moves it with the delay until it has rung', async () => {
+    const { store, alarms } = setup();
+    const id = savedTripId(evening); // leaves 19:36
+    const { setReminder, updateTrip } = store.getState();
+    await setReminder(id, evening, 10, '2026-11-12T19:00:00');
+    assert.equal(store.getState().trips[0]?.reminderMinutes, 10);
+    await updateTrip(id, late(5), '2026-11-12T19:10:00');
+    await updateTrip(id, evening, '2026-11-12T19:29:00'); // on time again: overdue now
+    await updateTrip(id, late(20), '2026-11-12T19:30:00'); // has rung
+    assert.deepEqual(alarms, ['19:26', '19:31', '19:26']);
+    // Gone, or the next start of the app would ring for the later train.
+    assert.equal(store.getState().trips[0]?.reminderMinutes, undefined);
+  });
+
+  it('keeps no reminder the system refused', async () => {
+    const store = createSavedTripsStore(
+      { load: async () => [], save: async () => {} },
+      { schedule: () => Promise.reject(new Error('refused')), cancel: async () => {} },
+    );
+    await assert.rejects(
+      store.getState().setReminder(savedTripId(evening), evening, 10, '2026-11-12T19:00:00'),
+    );
+    assert.deepEqual(store.getState().trips, []);
+  });
+
+  it('cancels the reminder on its own and with its trip', async () => {
+    const { store, alarms } = setup();
+    const id = savedTripId(evening);
+    const { setReminder, removeReminder, removeTrip } = store.getState();
+    await setReminder(id, evening, 10, '2026-11-12T19:00:00');
+    await removeReminder(id);
+    assert.equal(store.getState().trips.length, 1);
+    await setReminder(id, evening, 15, '2026-11-12T19:00:00');
+    await removeTrip(id);
+    assert.deepEqual(alarms, ['19:26', 'cancel', '19:21', 'cancel']);
+  });
+
+  it('hands only the reminders still ahead to the system again', async () => {
+    const { store, alarms } = setup([
+      { ...saved(evening), reminderMinutes: 10 },
+      { ...saved(saturday), reminderMinutes: 30 },
+      saved(morning),
+    ]);
+    await store.getState().hydrate('2026-11-12T19:26:00');
+    await store.getState().syncReminders('2026-11-12T19:26:00');
+    assert.deepEqual(alarms, ['09:43']);
+  });
 
   it('saves, updates in place and removes, writing each change', async () => {
     const { store, writes } = setup();
@@ -134,7 +227,7 @@ describe('createSavedTripsStore', () => {
     const delayed = { ...evening, departureDelayMinutes: 4 };
     await store.getState().updateTrip(id, delayed, '2026-11-12T19:20:00');
     assert.deepEqual(store.getState().trips, [
-      { id, journey: delayed, updatedAt: '2026-11-12T19:20:00' },
+      { id, journey: delayed, updatedAt: '2026-11-12T19:20:00', reminderMinutes: undefined },
     ]);
     await store.getState().removeTrip(id);
     assert.deepEqual(store.getState().trips, []);
@@ -158,12 +251,15 @@ describe('createSavedTripsStore', () => {
   });
 
   it('reports hydrated even when loading fails', async () => {
-    const store = createSavedTripsStore({
-      load: async () => {
-        throw new Error('disk');
+    const store = createSavedTripsStore(
+      {
+        load: async () => {
+          throw new Error('disk');
+        },
+        save: async () => {},
       },
-      save: async () => {},
-    });
+      { schedule: async () => {}, cancel: async () => {} },
+    );
     await assert.rejects(store.getState().hydrate('2026-11-12T12:00:00'));
     assert.equal(store.getState().hydrated, true);
   });

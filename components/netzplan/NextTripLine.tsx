@@ -6,6 +6,7 @@ import { StopDot } from './StopDot';
 import { journeyInfo } from '../journeyInfo';
 import { LineBadge } from '../LineBadge';
 import { PressableScale } from '../PressableScale';
+import { ReminderTag } from '../ReminderTag';
 import { useT } from '@/lib/i18n';
 import { lineBarSegments } from '@/lib/journeySteps';
 import { productKind } from '@/lib/product';
@@ -20,10 +21,13 @@ export function NextTripLine({
   journey,
   now,
   onOpen,
+  reminderAt,
 }: {
   journey: Journey;
   now: string;
   onOpen: () => void;
+  // When its reminder rings, if it has one.
+  reminderAt?: string;
 }) {
   const theme = useTheme();
   const { colors } = theme;
@@ -37,6 +41,7 @@ export function NextTripLine({
     colors,
     t,
     t('trips.ends', from, to),
+    reminderAt,
   );
   const segments = lineBarSegments(journey.legs);
 
@@ -100,6 +105,7 @@ export function NextTripLine({
         <Text style={[styles.status, { color: status.fg }]}>{status.label}</Text>
         <Text style={styles.meta}>{`${duration} · ${changes}`}</Text>
         {hasNotices ? <Ionicons name="warning" size={14} color={colors.delay} /> : null}
+        {reminderAt ? <ReminderTag at={reminderAt} /> : null}
       </View>
     </PressableScale>
   );

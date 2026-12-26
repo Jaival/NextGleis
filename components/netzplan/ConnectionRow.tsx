@@ -6,13 +6,14 @@ import { PlatformText } from './PlatformText';
 import type { JourneyCardProps } from '../JourneyCard';
 import { journeyInfo } from '../journeyInfo';
 import { PressableScale } from '../PressableScale';
+import { ReminderTag } from '../ReminderTag';
 import { useT } from '@/lib/i18n';
 import { spacing, type Theme } from '@/lib/theme';
 import { formatTime } from '@/lib/time';
 import { useTheme } from '@/lib/useTheme';
 
 // A connection as a stretch of coloured lines, each as long as its ride.
-export function ConnectionRow({ journey, now, onOpen, title }: JourneyCardProps) {
+export function ConnectionRow({ journey, now, onOpen, title, reminderAt }: JourneyCardProps) {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -23,6 +24,7 @@ export function ConnectionRow({ journey, now, onOpen, title }: JourneyCardProps)
     colors,
     t,
     title,
+    reminderAt,
   );
 
   return (
@@ -38,7 +40,7 @@ export function ConnectionRow({ journey, now, onOpen, title }: JourneyCardProps)
         <Text style={[styles.time, journey.cancelled && styles.struck]}>
           {formatTime(journey.departure)} – {formatTime(journey.arrival)}
         </Text>
-        <Text style={styles.meta}>{duration}</Text>
+        {reminderAt ? <ReminderTag at={reminderAt} /> : <Text style={styles.meta}>{duration}</Text>}
         <PlatformText
           platform={first?.departurePlatform}
           plannedPlatform={first?.plannedDeparturePlatform}

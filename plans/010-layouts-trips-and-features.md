@@ -11,8 +11,8 @@ Each step ships as its own PR and leaves the app usable.
 | 2 | Tabs Now, Plan, Trips; Settings as an icon | DONE, PR #41 |
 | 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | DONE, PR #42 |
 | 4 | Anzeiger and Netzplan as separate layouts | DONE, PR #43 |
-| 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | DONE, branch `feat/connection-tools` |
-| 6 | Reminder to leave | TODO |
+| 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | DONE, PR #44 |
+| 6 | Reminder to leave | DONE, branch `feat/leave-reminder` |
 
 ## Notes per step
 
@@ -36,5 +36,8 @@ Each step ships as its own PR and leaves the app usable.
    shared text is `lib/shareText.ts`. The toolbar is `components/ConnectionToolbar.android.tsx`
    (`@expo/ui`), with a plain bar for iOS and web in `ConnectionToolbar.tsx`.
 6. Needs `expo-notifications`, a native module, so it needs a new native build.
-   It counts from the planned departure of the first train. The app has no push server:
-   a delay found later moves the reminder only while the app is open.
+   It counts from the departure of the first train, with the delay last heard. The app has
+   no push server: a delay found later moves the reminder only while the app is open.
+   Setting a reminder saves the trip too, because the reminder belongs to it. Exact alarms
+   on Android need a permission of their own: `modules/exact-alarms` and
+   `THINGS_TO_KNOW.md`.
