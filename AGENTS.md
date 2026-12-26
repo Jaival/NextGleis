@@ -20,6 +20,28 @@ Backend (`backend/`):
     bun run test
     bun audit --prod --audit-level=high
 
+## Versions and releases
+
+Choose the version yourself. The largest change since the last tag decides:
+
+- **Patch:** fixes, wording, speed; nothing new.
+- **Minor:** a new feature or setting, a visible change in behaviour, a new permission or native module.
+- **Major:** a full redesign, a removed feature, lost saved data. Always ask the owner first.
+- **No release:** only docs, tests, CI or backend. The backend deploys itself on merge.
+
+Release once per finished group of PRs. A fix for a crash or for wrong times goes out at once as a patch.
+
+Start the release yourself (`gh workflow run cut-release.yml -f bump=<patch|minor>`) only when all of
+these are true, then tell the owner the version and the reason. If one is unclear, ask.
+
+- The owner merged every PR of the group. Never merge without the owner's word.
+- The checks on `main` pass.
+- No test on a real phone is open.
+- It is not a major version.
+- The repo variable `PLAY_SUBMIT` is not `true`. If it is, ask: this rule was agreed without Play uploads.
+
+Test builds and betas: `docs/DEVOPS.md`, "Versioning".
+
 ## Device QA (emulator)
 
 - Drive the emulator only through the command `device_open` returns (agent-device). Never use raw `adb` for input.

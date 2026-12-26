@@ -67,6 +67,10 @@ Not features, but needed before the first store release.
 | 2.7 | **Share** a board or route as a link that opens the app | `nextgleis://` scheme exists; add web fallback page on the backend. Picked for later on 2026-12-26; the app needs a new native build if web links should open it |
 | 2.8 | **Offline last-known board** — saved stations still show the last departures without a signal, with their age | Persist the React Query cache for favorites. Picked for later on 2026-12-26; app only, stored on the phone |
 | 2.21 | **Travel via a stop** — a station the route must pass | `via` in hafas-client, so a new option on `/api/journeys` and a third stop in Plan. Picked for later on 2026-12-26 |
+| 2.22 | **Collapsible Now** — Stations, Routes and Nearby close with a tap on the heading; the app remembers it ☐ | Plan 011 step 1, for 1.9.0. App only |
+| 2.23 | **Sort order and limit on changes** — by departure, travel time or changes; any, at most 1 or direct only ☐ | Plan 011 step 2, for 1.9.0. New option on `/api/journeys` |
+| 2.24 | **Help with a missed change** — a button finds the next connection from the change station ☐ | Plan 011 step 3, for 1.9.0. Rides need their stop ids from the backend |
+| 2.25 | **Follow a trip** — next stop, stops until you get off and changes, in the app and in a live notification on Android; off by default ☐ | Plan 011 steps 4–5, for 1.10.0. No push server; needs a new native build |
 
 2.1–2.6 need a new native build: the Routes time picker uses
 `@react-native-community/datetimepicker`, a native module. The web build has
