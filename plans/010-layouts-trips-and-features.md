@@ -12,7 +12,7 @@ Each step ships as its own PR and leaves the app usable.
 | 3 | Colours (family, Full/Muted; default Ocean 1974 Full) and both font pairs as a setting; remove Bahnsteig | DONE, PR #42 |
 | 4 | Anzeiger and Netzplan as separate layouts | DONE, PR #43 |
 | 5 | Minimum time to change; Home and Work; share as text, floating toolbar on the connection screen | DONE, PR #44 |
-| 6 | Reminder to leave | DONE, branch `feat/leave-reminder` |
+| 6 | Reminder to leave | DONE, PR #46 |
 
 ## Notes per step
 
