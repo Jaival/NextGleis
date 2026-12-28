@@ -19,7 +19,6 @@ Written 2026-12-28. Older notes: `docs/handoff/archive/`.
 
 ## Open decisions
 
-- PR #45 ticks roadmap 2.13 and 2.14, which PR #35 solved. The owner decides whether to merge it.
 - iOS: on saving through the reminder sheet, "Replace the old trip?" may not appear, because one modal opens while the
   other closes. Both trips stay saved. Fix it before the first iOS build: open `ReplaceTripSheet` from the `onDismiss`
   of the reminder sheet's modal.
