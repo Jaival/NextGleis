@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 import { tap } from '@/lib/haptics';
+import { curve, duration } from '@/lib/motion';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
@@ -25,6 +26,7 @@ export function HomeSection({
   const styles = useMemo(() => createStyles(theme), [theme]);
   const closed = useSettingsStore((s) => !!section && s.closedSections.includes(section));
   const toggleSection = useSettingsStore((s) => s.toggleSection);
+  const reduced = useReducedMotion();
 
   const pill =
     count > 0 ? (
@@ -55,12 +57,19 @@ export function HomeSection({
           >
             <Text style={styles.sectionTitle}>{title}</Text>
             {pill}
-            <Ionicons
-              name={closed ? 'chevron-down' : 'chevron-up'}
-              size={16}
-              color={theme.colors.mutedForeground}
-              style={styles.chevron}
-            />
+            <Animated.View
+              style={[
+                styles.chevron,
+                {
+                  transform: [{ rotate: closed ? '0deg' : '180deg' }],
+                  transitionProperty: 'transform',
+                  transitionDuration: reduced ? 0 : duration.fast,
+                  transitionTimingFunction: curve.inOut,
+                },
+              ]}
+            >
+              <Ionicons name="chevron-down" size={16} color={theme.colors.mutedForeground} />
+            </Animated.View>
           </Pressable>
           {closed ? null : (
             // Closing skips the cards' fade out: they would lie over the section
