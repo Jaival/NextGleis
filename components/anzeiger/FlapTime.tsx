@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Flap } from './Flap';
 import type { Theme } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 
@@ -17,10 +18,10 @@ export function FlapTime({ time, color }: { time: string; color?: string }) {
             :
           </Text>
         ) : (
-          <View key={index} style={styles.cell}>
+          <Flap key={index} value={char} style={styles.cell}>
             <Text style={[styles.digit, color !== undefined && { color }]}>{char}</Text>
             <View style={styles.seam} />
-          </View>
+          </Flap>
         ),
       )}
     </View>

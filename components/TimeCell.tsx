@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Flap } from './anzeiger/Flap';
 import type { Theme } from '@/lib/theme';
 import { addMinutes, formatTime } from '@/lib/time';
 import { useTheme } from '@/lib/useTheme';
@@ -21,16 +22,21 @@ export function TimeCell({
   const styles = useMemo(() => createStyles(theme), [theme]);
   const delay = !cancelled && delayMinutes && delayMinutes > 0 ? delayMinutes : 0;
 
+  const shown = formatTime(addMinutes(time, delay));
+  const text = (
+    <Text
+      style={[styles.time, delay > 0 && styles.delayed, cancelled && styles.struck]}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.6}
+    >
+      {shown}
+    </Text>
+  );
+
   return (
     <View style={styles.cell}>
-      <Text
-        style={[styles.time, delay > 0 && styles.delayed, cancelled && styles.struck]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.6}
-      >
-        {formatTime(addMinutes(time, delay))}
-      </Text>
+      {theme.skin === 'anzeiger' ? <Flap value={shown}>{text}</Flap> : text}
       {delay > 0 ? (
         <Text
           style={[styles.planned, styles.struck]}

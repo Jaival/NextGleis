@@ -30,6 +30,9 @@ export const curve = {
 export const easing = {
   out: Easing.bezier(0.23, 1, 0.32, 1),
   inOut: Easing.bezier(0.77, 0, 0.175, 1),
+  /** A flap turning over. The angle moves evenly; seen from the front, the flap still
+      opens fast and settles gently. */
+  turn: Easing.linear,
 } as const;
 
 // Apple's two designer parameters, not mass/stiffness/damping.

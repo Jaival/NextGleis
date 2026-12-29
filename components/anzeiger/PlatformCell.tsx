@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Flap } from './Flap';
 import { spacing, type Theme } from '@/lib/theme';
 import { useTheme } from '@/lib/useTheme';
 
@@ -33,7 +34,10 @@ export function PlatformCell({ platform, plannedPlatform, tone = 'sign', large =
       : { bg: colors.muted, fg: colors.foreground };
 
   return (
-    <View style={[styles.column, styles.tile, large && styles.large, { backgroundColor: fill.bg }]}>
+    <Flap
+      value={platform}
+      style={[styles.column, styles.tile, large && styles.large, { backgroundColor: fill.bg }]}
+    >
       <Text
         style={[large ? type.largeTitle : type.time, { color: fill.fg }]}
         numberOfLines={1}
@@ -47,7 +51,7 @@ export function PlatformCell({ platform, plannedPlatform, tone = 'sign', large =
           {plannedPlatform}
         </Text>
       ) : null}
-    </View>
+    </Flap>
   );
 }
 
