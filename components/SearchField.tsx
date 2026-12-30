@@ -123,7 +123,14 @@ function createStyles({ skin, colors, type }: Theme, tone: 'default' | 'header')
     field: {
       flexDirection: 'row',
       alignItems: 'center',
-      ...(underline ? { borderBottomWidth: 3 } : { borderWidth: 1, paddingHorizontal: spacing.md }),
+      // All four sides by name, never `borderWidth`: Android sets a side that is
+      // dropped from the style to 0, so the box lost its bottom line after a switch
+      // from Netzplan.
+      borderTopWidth: underline ? 0 : 1,
+      borderLeftWidth: underline ? 0 : 1,
+      borderRightWidth: underline ? 0 : 1,
+      borderBottomWidth: underline ? 3 : 1,
+      paddingHorizontal: underline ? 0 : spacing.md,
       borderColor: resting,
       // minHeight, not height: a large system font grows the text past 46pt.
       minHeight: 46,

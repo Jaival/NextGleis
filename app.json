@@ -18,7 +18,7 @@
     "android": {
       "package": "com.nextgleis.app",
       "adaptiveIcon": {
-        "backgroundColor": "#4F46E5",
+        "backgroundColor": "#07303D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -40,10 +40,10 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#F4F6FB",
+          "backgroundColor": "#F5E9CB",
           "dark": {
             "image": "./assets/splash-icon-dark.png",
-            "backgroundColor": "#0A0C13"
+            "backgroundColor": "#08262F"
           }
         }
       ],
@@ -59,7 +59,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#132A60"
+          "color": "#0B4151"
         }
       ]
     ],
