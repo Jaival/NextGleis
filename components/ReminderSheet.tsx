@@ -53,11 +53,12 @@ type Props = {
   tripId: string;
   now: string;
   onClose: () => void;
+  onClosed: () => void;
 };
 
 // When to remind the rider to leave: a fixed time before the first train or a
 // clock time. Each tap counts at once; Done only closes the sheet.
-export function ReminderSheet({ visible, journey, tripId, now, onClose }: Props) {
+export function ReminderSheet({ visible, journey, tripId, now, onClose, onClosed }: Props) {
   const theme = useTheme();
   const { colors, isDark } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -137,6 +138,7 @@ export function ReminderSheet({ visible, journey, tripId, now, onClose }: Props)
           : undefined
       }
       onClose={close}
+      onClosed={onClosed}
     >
       {/* With large text and a warning it is taller than the sheet may be. */}
       <ScrollView

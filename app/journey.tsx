@@ -198,11 +198,20 @@ function JourneyView({
   const saved = useSavedTripsStore((s) => s.trips.find((trip) => trip.id === tripId));
   const isSaved = saved !== undefined;
 
-  const old = useSavedTripsStore((s) => s.trips.find((trip) => trip.id === replaces));
+  const replaced = useSavedTripsStore((s) => s.trips.find((trip) => trip.id === replaces));
+  // Kept after the rider replaces it, so its sheet doesn't vanish while it leaves.
+  const [old, setOld] = useState(replaced);
+  if (replaced && replaced !== old) setOld(replaced);
   // Asked once, when the rider saves the trip here, by itself or with a reminder.
   const [keepsOld, setKeepsOld] = useState(isSaved);
 
   const [reminding, setReminding] = useState(false);
+  // Stays true until the reminder's sheet has left the screen.
+  const [reminderShown, setReminderShown] = useState(false);
+  const remind = () => {
+    setReminding(true);
+    setReminderShown(true);
+  };
   const ride = journey && firstRide(journey);
   const canRemind = CAN_REMIND && ride !== undefined && rideDeparture(ride) > now;
   const reminderAt = saved && upcomingReminder(saved, now);
@@ -331,7 +340,7 @@ function JourneyView({
           <ConnectionToolbar
             saved={isSaved}
             onToggleSaved={toggleSaved}
-            onRemind={canRemind ? () => setReminding(true) : undefined}
+            onRemind={canRemind ? remind : undefined}
             reminder={reminderAt && formatTime(reminderAt)}
             onShare={CAN_SHARE ? share : undefined}
           />
@@ -342,11 +351,12 @@ function JourneyView({
               tripId={tripId}
               now={now}
               onClose={() => setReminding(false)}
+              onClosed={() => setReminderShown(false)}
             />
           ) : null}
           {old && old.id !== tripId ? (
             <ReplaceTripSheet
-              visible={isSaved && !keepsOld && !reminding}
+              visible={replaced !== undefined && isSaved && !keepsOld && !reminderShown}
               old={old}
               now={now}
               onKeep={() => setKeepsOld(true)}
