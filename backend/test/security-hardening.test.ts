@@ -217,7 +217,7 @@ describe('security hardening: input validation & circuit breaker', () => {
   });
 
   it('rounds coordinates before nearby() lookup on /api/journeys so same-cell callers cannot poison the mapping', async () => {
-    const seenCoords: Array<{ latitude: number; longitude: number }> = [];
+    const seenCoords: { latitude: number; longitude: number }[] = [];
     setUpstream({
       clientFor: stubHafas({
         vbn: {
