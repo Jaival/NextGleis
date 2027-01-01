@@ -51,11 +51,28 @@ jobs:
       group: backend-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
 
-      - uses: actions/setup-node@v6
+      # Prevent an older release tag (or manual re-run of an old tag) from
+      # rolling back newer backend/ commits already live on origin/main.
+      # Intentional rollbacks should use `vercel rollback`.
+      - name: Guard against backend rollback
+        if: inputs.ref != ''
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Ref HEAD ($(git rev-parse HEAD)) is not an ancestor of origin/main. Refusing to deploy an unmerged backend."
+            exit 1
+          fi
+          if ! git diff --quiet HEAD origin/main -- backend/; then
+            echo "::error::Ref HEAD ($(git rev-parse HEAD)) has an older backend/ than origin/main; deploying it would roll back production. For an intentional rollback, use 'vercel rollback'."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
 
@@ -67,8 +84,8 @@ jobs:
         # The Vercel project is just backend/, the same as `cd backend && vercel --prod`.
         working-directory: backend
         run: |
-          # Pinned to a major so a CLI release cannot change deploy behavior unseen.
-          npm install --global vercel@65
+          # Pinned to an exact version so a CLI release cannot change deploy behavior unseen.
+          npm install --global vercel@65.17.0
           vercel deploy --prod --yes --token="$VERCEL_TOKEN"
 
       # Check the live backend answers the endpoints the app calls.

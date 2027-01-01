@@ -321,7 +321,7 @@ Two workflows in `.github/workflows/`:
 | `ci.yml` | Every pull request and push to `main` | App: typecheck, unit tests, lint, Prettier, `expo install --check`, `expo-doctor`. Backend: typecheck, unit tests, `bun audit --prod` |
 | `deploy-backend.yml` | Pushes to `main` that touch `backend/`, manually, and from `release.yml` | CI checks → Vercel production deploy → smoke test |
 | `cut-release.yml` | Manually | CI checks on `main` → `npm version` → push commit and tag, which starts `release.yml` |
-| `release.yml` | Pushing a `v*.*.*` tag, or manually for an existing tag | CI checks → version check → backend deploy + smoke test → EAS builds → Google Play (internal) → GitHub Release |
+| `release.yml` | Pushing a `v*.*.*` tag, or manually for an existing tag | Tag & version check → CI checks → backend deploy + smoke test → EAS builds → Google Play (internal) → GitHub Release |
 
 ### Cutting a release
 
@@ -358,19 +358,27 @@ pre-release.
 
 What the release does, in order:
 
-1. **Checks:** the whole of `ci.yml`, against the tagged commit.
-2. **Backend:** deploys the tagged `backend/` to Vercel
+1. **Verify tag and version:** resolves `refs/tags/$TAG^{commit}` to a single
+   commit SHA, verifies it is an ancestor of `origin/main`, and checks that
+   the tag, `package.json` and `app.json` agree. Every downstream job pins
+   this exact commit SHA.
+2. **Checks:** the whole of `ci.yml`, against the verified commit SHA.
+3. **Backend:** deploys the tagged `backend/` to Vercel
    (`deploy-backend.yml`), then smoke-tests the live backend (`/api/stations`, `/api/nearby`,
    `/api/board`, privacy policy). The backend goes before the app, because the
-   new app may need endpoints the old backend lacks (section 7).
-3. **Builds:** two EAS builds in parallel. `production` makes the `.aab` for
+   new app may need endpoints the old backend lacks (section 7). If `origin/main`
+   already has newer `backend/` commits than the release ref, the deploy fails
+   instead of rolling production back — intentional rollbacks use
+   `vercel rollback`.
+4. **Builds:** two EAS builds in parallel. `production` makes the `.aab` for
    Play and `preview` makes an installable `.apk`. Both wait for EAS to finish
    (up to 2 hours with queueing) and are downloaded.
-4. **Play:** if `PLAY_SUBMIT` is `true`, submits the `.aab` to the internal
+5. **Play:** if `PLAY_SUBMIT` is `true`, submits the `.aab` to the internal
    track. Promote it in Play Console.
-5. **GitHub Release:** created with both files attached and notes generated
-   from the merged PRs since the last tag. It's skipped if the Play
-   submission failed.
+6. **GitHub Release:** re-verifies that `refs/tags/$TAG^{commit}` still points
+   to the built commit SHA, then creates the release with both files attached
+   and notes generated from the merged PRs since the last tag. It's skipped if
+   the Play submission failed.
 
 To retry a failed release after fixing the cause: Actions → Release → Run
 workflow, and enter the tag. Re-running uploads replacement files to an
@@ -387,29 +395,44 @@ existing release.
    `eas env:set --name EXPO_PUBLIC_API_BASE_URL --value https://<backend> --environment production --visibility plaintext`,
    and the same for `preview`.
 
-**GitHub** (repo Settings → Secrets and variables → Actions):
+**GitHub** (repo Settings → Environments and Settings → Secrets and variables → Actions):
 
 | Name | Kind | Needed for | Value |
 | --- | --- | --- | --- |
-| `EXPO_TOKEN` | Secret | Builds, submit | The Expo access token |
-| `BACKEND_URL` | Variable | Smoke test | e.g. `https://nextgleis.vercel.app`, no trailing slash. Leave unset to skip |
-| `VERCEL_TOKEN` | Secret | Backend deploy | vercel.com → Account settings → Tokens |
-| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Secrets | Backend deploy | From `backend/.vercel/project.json` after `vercel link` |
-| `RELEASE_DEPLOY_KEY` | Secret in the `release` environment | Cut release | Private half of the write deploy key "cut-release" |
-| `PLAY_SUBMIT` | Variable | Play upload | `true` once the app exists in Play Console |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Secret | Play upload | The full JSON key of the Play service account |
+| `EXPO_TOKEN` | **Required** secret in the `production` environment | Builds, submit | The Expo access token |
+| `VERCEL_TOKEN` | **Required** secret in the `production` environment | Backend deploy | vercel.com → Account settings → Tokens |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | **Required** secrets in the `production` environment | Backend deploy | From `backend/.vercel/project.json` after `vercel link` |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | **Required** secret in the `production` environment | Play upload | The full JSON key of the Play service account |
+| `RELEASE_DEPLOY_KEY` | **Required** secret in the `release` environment | Cut release | Private half of the write deploy key "cut-release" |
+| `BACKEND_URL` | Repository variable | Smoke test | e.g. `https://nextgleis.vercel.app`, no trailing slash. Leave unset to skip |
+| `PLAY_SUBMIT` | Repository variable | Play upload | `true` once the app exists in Play Console |
 
-The backend-deploy, build and submit jobs run in a GitHub environment called
-`production`, created automatically on the first run. To require an approval
-before anything ships, add yourself as a required reviewer under Settings →
-Environments → production. Secrets can also be moved into that environment so
-only release jobs can read them.
+**`production` environment:** `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
+`VERCEL_PROJECT_ID`, `EXPO_TOKEN`, and `GOOGLE_SERVICE_ACCOUNT_JSON` **must**
+be configured as `production` environment secrets — never as repository-level
+secrets — so untrusted branches or pull requests cannot access them. Under
+Settings → Environments → `production` → **Deployment branches and tags**,
+restrict deployments to **Selected branches and tags** and allow only:
 
-**Branch protection:** the ruleset `main` (Settings → Rules) requires a pull
-request with passing `App` and `Backend` checks, and blocks force pushes and
-deletion. Deploy keys bypass it, so `cut-release.yml` can push the version
-commit. Any write deploy key gets that bypass: don't add another one. The key's
-private half is in the `release` environment, which only runs on `main` can use.
+- Branch: `main`
+- Tag: `v*.*.*`
+
+To require manual approval before anything ships, add yourself as a required
+reviewer on the `production` environment.
+
+**Branch and tag protection** (Settings → Rules):
+
+- **`main` branch ruleset:** requires a pull request with passing `App` and
+  `Backend` checks, and blocks force pushes and deletion. Deploy keys bypass
+  it, so `cut-release.yml` can push the version commit. Any write deploy key
+  gets that bypass: don't add another one. The key's private half is in the
+  `release` environment, which only runs on `main` can use.
+- **Release tag ruleset (`v*`):** protect tags matching `v*` against
+  unauthorized creation, updates (re-pointing), and deletion so a release tag
+  cannot be moved after or during a build.
+- **Tag-shadowing branch ruleset (`v*.*.*`):** block creation of branches
+  matching `v*.*.*` so no branch name can collide with or shadow a release
+  tag.
 
 To replace the key: `ssh-keygen -t ed25519 -N "" -f key`, add `key.pub` under
 Settings → Deploy keys with write access, store `key` as `RELEASE_DEPLOY_KEY` in
