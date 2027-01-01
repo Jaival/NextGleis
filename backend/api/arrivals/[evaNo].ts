@@ -2,7 +2,7 @@ import { fromBerlinWallClock } from '../../lib/berlinTime.js';
 import { cached } from '../../lib/cache.js';
 import { hafasArrivalBoard } from '../../lib/hafas/board.js';
 import { preferOwner } from '../../lib/hafas/resolve.js';
-import { apiHandler, cacheOnCdn, queryParam } from '../../lib/http.js';
+import { apiHandler, cacheOnCdn, isPlausibleTimetableDate, queryParam } from '../../lib/http.js';
 import { parseStopId } from '../../lib/stopId.js';
 
 // GET /api/arrivals/<stop id>[?when=<Berlin wall-clock>] — see the board route.
@@ -22,12 +22,13 @@ export default apiHandler(async (req, res) => {
   }
   const whenParam = queryParam(req, 'when');
   const when = whenParam ? fromBerlinWallClock(whenParam) : undefined;
-  if (when === null) {
+  if (when === null || (when !== undefined && !isPlausibleTimetableDate(when))) {
     res.status(400).json({ error: 'Malformed "when"' });
     return;
   }
 
-  const rows = await cached(`arrivals:${stopId}@${whenParam ?? 'now'}`, 25_000, async () =>
+  const whenKey = when ? String(Math.floor(when.getTime() / 60_000)) : 'now';
+  const rows = await cached(`arrivals:${stopId}@${whenKey}`, 25_000, async () =>
     hafasArrivalBoard(await preferOwner(stop.ref), when),
   );
   cacheOnCdn(res, 25);

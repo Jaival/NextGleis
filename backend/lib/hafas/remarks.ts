@@ -21,12 +21,35 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
+// Linear-time HTML tag stripper (avoids quadratic backtracking on long runs
+// of `<` without a closing `>`). Turns <br> / <br/> into a space and drops
+// all other tags, preserving unmatched trailing `<` as literal text.
+function stripHtmlTags(html: string): string {
+  let out = '';
+  let i = 0;
+  while (i < html.length) {
+    const open = html.indexOf('<', i);
+    if (open === -1) {
+      out += html.slice(i);
+      break;
+    }
+    if (open > i) out += html.slice(i, open);
+    const close = html.indexOf('>', open + 1);
+    if (close === -1) {
+      out += html.slice(open);
+      break;
+    }
+    const tag = html.slice(open + 1, close);
+    if (/^br\s*\/?$/i.test(tag)) out += ' ';
+    i = close + 1;
+  }
+  return out;
+}
+
 // Warning texts are HTML fragments: <br>, <a href>, &nbsp; and the like.
 function plainText(html: string | undefined): string {
   if (!html) return '';
-  const text = html
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
+  const text = stripHtmlTags(html)
     .replace(/&(#\d+|#x[\da-f]+|\w+);/gi, (match, entity: string) => {
       if (!entity.startsWith('#')) return ENTITIES[entity.toLowerCase()] ?? match;
       const hex = entity[1] === 'x' || entity[1] === 'X';

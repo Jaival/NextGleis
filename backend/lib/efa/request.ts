@@ -18,10 +18,28 @@ export function setEfaFetch(fn: FetchFn | null): void {
 }
 
 export class EfaRequestError extends Error {
-  constructor(message: string) {
+  readonly status?: number;
+
+  constructor(message: string, status?: number) {
     super(message);
     this.name = 'EfaRequestError';
+    this.status = status;
   }
+}
+
+// Request-caused 4xx replies (excluding auth, timeout, and rate-limit codes)
+// mean the EFA server answered cleanly and rejected the input, not that it is
+// down — never count them as a network outage.
+export function isClientEfaError(err: unknown): boolean {
+  if (!(err instanceof EfaRequestError) || err.status === undefined) return false;
+  return (
+    err.status >= 400 &&
+    err.status < 500 &&
+    err.status !== 401 &&
+    err.status !== 403 &&
+    err.status !== 408 &&
+    err.status !== 429
+  );
 }
 
 // Every EFA request shares these: JSON output, WGS84 coordinates, and the
@@ -66,6 +84,7 @@ export async function efaRequest<T>(
         if (!res.ok) {
           throw new EfaRequestError(
             `${network.label} request to ${request} failed with ${res.status}`,
+            res.status,
           );
         }
         return (await res.json()) as T;

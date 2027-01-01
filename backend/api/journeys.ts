@@ -6,10 +6,11 @@ import {
   type JourneyEndpoint,
   type JourneyQuery,
 } from '../lib/hafas/journeys.js';
-import { resolveEva, roundCoordKey } from '../lib/hafas/resolve.js';
+import { resolveEva, roundCoordKey, roundCoordinates } from '../lib/hafas/resolve.js';
 import {
   apiHandler,
   cacheOnCdn,
+  isPlausibleTimetableDate,
   parseOptionalCoordinates,
   queryParam,
   type ApiRequest,
@@ -39,7 +40,7 @@ function readQuery(req: ApiRequest): JourneyQuery | null {
 
   if (!when) return arrival ? null : { arrival: false };
   const instant = new Date(when);
-  if (Number.isNaN(instant.getTime())) return null;
+  if (Number.isNaN(instant.getTime()) || !isPlausibleTimetableDate(instant)) return null;
   return { when: instant, arrival };
 }
 
@@ -115,24 +116,31 @@ export default apiHandler(async (req, res) => {
   }
 
   const regionalOnly = queryParam(req, 'regional') === '1';
-  const fromKey = fromCoords ? `${fromId}@${roundCoordKey(fromCoords)}` : fromId;
-  const toKey = toCoords ? `${toId}@${roundCoordKey(toCoords)}` : toId;
-  const key = [
+  const roundedFromCoords = fromCoords ? roundCoordinates(fromCoords) : undefined;
+  const roundedToCoords = toCoords ? roundCoordinates(toCoords) : undefined;
+  const whenKey =
+    'when' in query && query.when ? String(Math.floor(query.when.getTime() / 60_000)) : '';
+  const key = JSON.stringify([
     'journeys',
-    `${fromKey}>${toKey}`,
-    queryParam(req, 'when') ?? '',
-    queryParam(req, 'arrival') === '1' ? 'arr' : 'dep',
-    queryParam(req, 'earlier') ?? '',
-    queryParam(req, 'later') ?? '',
+    fromId,
+    roundedFromCoords ? roundCoordKey(roundedFromCoords) : null,
+    toId,
+    roundedToCoords ? roundCoordKey(roundedToCoords) : null,
+    whenKey,
+    'arrival' in query && query.arrival ? 'arr' : 'dep',
+    'earlier' in query ? query.earlier.network : '',
+    'earlier' in query ? query.earlier.ref : '',
+    'later' in query ? query.later.network : '',
+    'later' in query ? query.later.ref : '',
     regionalOnly ? 'regional' : 'all',
     minChangeMinutes,
-    maxChanges ?? '',
-  ].join('|');
+    maxChanges ?? null,
+  ]);
 
   const page = await cached(key, 60_000, async () => {
     const [origin, destination] = await Promise.all([
-      toEndpoint(from, fromCoords),
-      toEndpoint(to, toCoords),
+      toEndpoint(from, roundedFromCoords),
+      toEndpoint(to, roundedToCoords),
     ]);
     return findJourneys(origin, destination, query, { regionalOnly, minChangeMinutes, maxChanges });
   });
