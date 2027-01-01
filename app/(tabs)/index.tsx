@@ -25,6 +25,7 @@ import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing } from '@/lib/theme';
 import { formatTime, formatWallDate, formatWallDay } from '@/lib/time';
+import { rememberTrustedStop } from '@/lib/trustedStops';
 import { useNow } from '@/lib/useNow';
 import { useStationSearch } from '@/lib/useStationSearch';
 import { useTheme } from '@/lib/useTheme';
@@ -102,10 +103,23 @@ export default function HomeScreen() {
   );
 
   const openBoard = useCallback((evaNo: string, name: string) => {
+    rememberTrustedStop({ evaNo, name });
     router.push({ pathname: '/board/[evaNo]', params: { evaNo, name } });
   }, []);
 
   const openRoute = useCallback((route: RouteEnds) => {
+    rememberTrustedStop({
+      evaNo: route.fromEva,
+      name: route.fromName,
+      latitude: route.fromLat,
+      longitude: route.fromLon,
+    });
+    rememberTrustedStop({
+      evaNo: route.toEva,
+      name: route.toName,
+      latitude: route.toLat,
+      longitude: route.toLon,
+    });
     router.push({
       pathname: '/routes',
       params: {
@@ -204,7 +218,12 @@ export default function HomeScreen() {
 
           {locationEnabled ? (
             <HomeSection section="nearby" title={t('nearby.title')}>
-              <NearbySection onOpen={(stop) => openBoard(stop.evaNo, stop.name)} />
+              <NearbySection
+                onOpen={(stop) => {
+                  rememberTrustedStop(stop);
+                  openBoard(stop.evaNo, stop.name);
+                }}
+              />
             </HomeSection>
           ) : null}
 

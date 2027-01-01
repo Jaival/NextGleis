@@ -1,7 +1,12 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { journeysPath } from '../lib/journeysPath.ts';
+import {
+  coordsQueryKey,
+  journeysPath,
+  journeysQueryKey,
+  parseCoordParam,
+} from '../lib/journeysPath.ts';
 
 describe('journeysPath', () => {
   it('builds a /api/journeys path without coordinates when none are provided', () => {
@@ -89,5 +94,60 @@ describe('journeysPath', () => {
     assert.equal(url.searchParams.get('fromLon'), null);
     assert.equal(url.searchParams.get('toLat'), null);
     assert.equal(url.searchParams.get('toLon'), null);
+  });
+});
+
+describe('coordsQueryKey & journeysQueryKey', () => {
+  it('rounds coordinates to 3 decimals and normalizes -0 to 0', () => {
+    assert.equal(coordsQueryKey({ latitude: 48.78449, longitude: 9.18161 }), '48.784,9.182');
+    assert.equal(coordsQueryKey({ latitude: -0.0001, longitude: -0.0004 }), '0,0');
+    assert.equal(coordsQueryKey(undefined), null);
+    assert.equal(coordsQueryKey({ latitude: 91, longitude: 8.6 }), null);
+    assert.equal(coordsQueryKey({ latitude: Number.NaN, longitude: 8.6 }), null);
+  });
+
+  it('includes rounded coordinates in the query key to isolate spoofed deep-link coords', () => {
+    const base = {
+      fromId: 'rmv:3000010',
+      toId: 'vbn:8000050',
+      when: null,
+      arrival: false,
+      regionalOnly: false,
+      minChange: 0 as const,
+      maxChanges: null,
+    };
+
+    const withoutCoords = journeysQueryKey(base);
+    const genuine = journeysQueryKey({
+      ...base,
+      fromCoords: { latitude: 50.10714, longitude: 8.66379 },
+      toCoords: { latitude: 53.08341, longitude: 8.81382 },
+    });
+    const genuineJitter = journeysQueryKey({
+      ...base,
+      fromCoords: { latitude: 50.10749, longitude: 8.66351 },
+      toCoords: { latitude: 53.08301, longitude: 8.8141 },
+    });
+    const spoofed = journeysQueryKey({
+      ...base,
+      fromCoords: { latitude: 48.137, longitude: 11.576 },
+      toCoords: { latitude: 53.08341, longitude: 8.81382 },
+    });
+
+    assert.equal(withoutCoords.at(-2), null);
+    assert.equal(withoutCoords.at(-1), null);
+    assert.deepEqual(genuine, genuineJitter);
+    assert.notDeepEqual(genuine, withoutCoords);
+    assert.notDeepEqual(genuine, spoofed);
+  });
+
+  it('parses valid coordinate params and rejects invalid ones', () => {
+    assert.deepEqual(parseCoordParam('50.1071', '8.6638'), {
+      latitude: 50.1071,
+      longitude: 8.6638,
+    });
+    assert.equal(parseCoordParam(undefined, '8.6638'), undefined);
+    assert.equal(parseCoordParam('95', '8.6638'), undefined);
+    assert.equal(parseCoordParam('abc', '8.6638'), undefined);
   });
 });

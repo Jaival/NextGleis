@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "com.nextgleis.app",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#07303D",
         "foregroundImage": "./assets/android-icon-foreground.png",
