@@ -26,8 +26,10 @@ export async function timetablesBoard(evaNo: string): Promise<DepartureRow[]> {
   const current = berlinDateHour(now);
   const next = berlinDateHour(new Date(now.getTime() + 3_600_000));
 
-  const [planCurrentXml, planNextXml, rchgXml] = await Promise.all([
-    fetchDbXml(`/plan/${evaNo}/${current.date}/${current.hour}`),
+  // Fetch the current hour's plan first so an unknown EVA number (404) stops
+  // after one DB API call instead of spending three against the shared quota.
+  const planCurrentXml = await fetchDbXml(`/plan/${evaNo}/${current.date}/${current.hour}`);
+  const [planNextXml, rchgXml] = await Promise.all([
     fetchDbXml(`/plan/${evaNo}/${next.date}/${next.hour}`),
     fetchDbXml(`/rchg/${evaNo}`),
   ]);

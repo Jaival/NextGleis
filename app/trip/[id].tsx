@@ -20,6 +20,7 @@ import { getTrip } from '@/lib/api';
 import { useT, type Translate } from '@/lib/i18n';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { addMinutes, formatTime } from '@/lib/time';
+import { rememberTrustedStop } from '@/lib/trustedStops';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useTheme } from '@/lib/useTheme';
@@ -210,11 +211,13 @@ function TripDetail({
               passed={index <= passedUntil}
               onOpen={
                 item.stopId
-                  ? () =>
+                  ? () => {
+                      rememberTrustedStop({ evaNo: item.stopId!, name: item.name });
                       router.push({
                         pathname: '/board/[evaNo]',
                         params: { evaNo: item.stopId!, name: item.name },
-                      })
+                      });
+                    }
                   : undefined
               }
               styles={styles}

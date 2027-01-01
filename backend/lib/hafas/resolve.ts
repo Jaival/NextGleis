@@ -1,15 +1,18 @@
 import { cached, getCached, primeCache } from '../cache.js';
 import { formatEfaStopId, type EfaStopRef } from '../efa/stopId.js';
 import { beginNetworkCall, isNetworkAvailable } from '../health.js';
-import { isClientHafasError } from '../http.js';
+import { isClientHafasError, isRequestCausedHafasError } from '../http.js';
 import { coordinatesOf, type Coordinates } from './geo.js';
 import { clientFor, ownerOf, withTimeout, type NetworkId } from './networks.js';
 import { formatStopId, type ParsedStopId, type StopRef } from './stopId.js';
 
 export const LOOKUP_TIMEOUT_MS = 3_000;
 // Stops don't move: a day keeps repeat lookups off the networks without
-// pinning a bad match forever.
+// pinning a bad match forever. Temporary fallback answers during an owner
+// outage expire much sooner so recovery takes effect promptly.
 export const LOOKUP_TTL_MS = 86_400_000;
+export const FALLBACK_LOOKUP_TTL_MS = 120_000;
+const NEGATIVE_EVA_TTL_MS = 60_000;
 // How far apart two networks' registers can put the same stop.
 const MATCH_RADIUS_METRES = 500;
 
@@ -33,10 +36,16 @@ export class EndpointLocateError extends Error {
   }
 }
 
+export function roundCoordinates(coordinates: Coordinates): Coordinates {
+  return {
+    latitude: Math.round(coordinates.latitude * 1000) / 1000,
+    longitude: Math.round(coordinates.longitude * 1000) / 1000,
+  };
+}
+
 export function roundCoordKey(coordinates: Coordinates): string {
-  const lat = Math.round(coordinates.latitude * 1000) / 1000;
-  const lon = Math.round(coordinates.longitude * 1000) / 1000;
-  return `${lat},${lon}`;
+  const { latitude, longitude } = roundCoordinates(coordinates);
+  return `${latitude},${longitude}`;
 }
 
 export function primeStopCoordinates(stopId: string, coordinates: Coordinates): void {
@@ -68,6 +77,10 @@ export function locate(ref: StopRef): Promise<Coordinates> {
         permit?.recordSuccess();
         throw new EndpointLocateError(err);
       }
+      if (isRequestCausedHafasError(err)) {
+        permit?.cancel();
+        throw new EndpointLocateError(err);
+      }
       permit?.recordFailure(err);
       throw new EndpointLocateError(err);
     }
@@ -94,8 +107,8 @@ export async function matchCoordinatesInNetwork(
 
 // The same physical stop as `target` knows it. Ids don't carry over between
 // networks, so the match goes by position. When caller-supplied coordinates
-// are used, they are included in the cache key so arbitrary client coordinates
-// can never poison the shared stop mapping for other callers.
+// are used, they are rounded once and used for both the cache key and the
+// lookup so client coordinates inside one cell cannot poison the mapping.
 export function findInNetwork(
   ref: StopRef,
   target: NetworkId,
@@ -103,25 +116,27 @@ export function findInNetwork(
 ): Promise<StopRef> {
   if (ref.network === target) return Promise.resolve(ref);
   const stopId = formatStopId(ref);
-  const key = knownCoordinates
-    ? `find:${stopId}>${target}@${roundCoordKey(knownCoordinates)}`
+  const rounded = knownCoordinates ? roundCoordinates(knownCoordinates) : undefined;
+  const key = rounded
+    ? `find:${stopId}>${target}@${roundCoordKey(rounded)}`
     : `find:${stopId}>${target}`;
   return cached(key, LOOKUP_TTL_MS, async () => {
-    const coordinates = knownCoordinates ?? (await locate(ref));
+    const coordinates = rounded ?? (await locate(ref));
     return matchCoordinatesInNetwork(coordinates, target, stopId);
   });
 }
 
 // Bridges an EFA stop into a HAFAS routing network by position. Coordinates
-// are included in the cache key so client-supplied coordinates stay isolated.
+// are rounded once for both the cache key and the lookup.
 export function findEfaInNetwork(
   ref: EfaStopRef,
   target: NetworkId,
   coordinates: Coordinates,
 ): Promise<StopRef> {
   const stopId = formatEfaStopId(ref);
-  return cached(`find:${stopId}>${target}@${roundCoordKey(coordinates)}`, LOOKUP_TTL_MS, () =>
-    matchCoordinatesInNetwork(coordinates, target, stopId),
+  const rounded = roundCoordinates(coordinates);
+  return cached(`find:${stopId}>${target}@${roundCoordKey(rounded)}`, LOOKUP_TTL_MS, () =>
+    matchCoordinatesInNetwork(rounded, target, stopId),
   );
 }
 
@@ -130,15 +145,20 @@ export function findEfaInNetwork(
 // stop can come from another network, so boards are re-pointed at the owner.
 // Coordinates primed by search/nearby skip the remote `stop()` call; if that
 // lookup fails, the stop is used as given: a thinner board beats none.
-export async function preferOwner(ref: StopRef): Promise<StopRef> {
+async function preferOwnerDetailed(ref: StopRef): Promise<{ ref: StopRef; fallback: boolean }> {
   try {
     const coordinates = (await getPrimedCoordinates(formatStopId(ref))) ?? (await locate(ref));
     const owner = ownerOf(coordinates);
-    if (!owner || owner === ref.network || !isNetworkAvailable(owner)) return ref;
-    return await findInNetwork(ref, owner, coordinates);
+    if (!owner || owner === ref.network) return { ref, fallback: false };
+    if (!isNetworkAvailable(owner)) return { ref, fallback: true };
+    return { ref: await findInNetwork(ref, owner, coordinates), fallback: false };
   } catch {
-    return ref;
+    return { ref, fallback: true };
   }
+}
+
+export async function preferOwner(ref: StopRef): Promise<StopRef> {
+  return (await preferOwnerDetailed(ref)).ref;
 }
 
 // Rail stations keep their EVA number as stop id in these Germany-wide
@@ -146,25 +166,39 @@ export async function preferOwner(ref: StopRef): Promise<StopRef> {
 // Timetables API.
 const EVA_NETWORKS: readonly NetworkId[] = ['vbn', 'insa', 'nahsh'];
 
-export function resolveEva(eva: string): Promise<StopRef> {
-  return cached(`eva:${eva}`, LOOKUP_TTL_MS, async () => {
-    let lastUpstreamError: unknown;
-    for (const network of EVA_NETWORKS) {
-      const ref: StopRef = { network, id: eva };
-      try {
-        await locate(ref);
-      } catch (err) {
-        const cause = err instanceof EndpointLocateError ? err.cause : err;
-        if (!(cause instanceof StopNotFoundError) && !isClientHafasError(cause)) {
-          lastUpstreamError = cause;
+type EvaCacheEntry = { kind: 'found'; ref: StopRef; fallback: boolean } | { kind: 'not_found' };
+
+export async function resolveEva(eva: string): Promise<StopRef> {
+  const entry = await cached<EvaCacheEntry>(
+    `eva:${eva}`,
+    (value) => {
+      if (value.kind === 'not_found') return NEGATIVE_EVA_TTL_MS;
+      return value.fallback ? FALLBACK_LOOKUP_TTL_MS : LOOKUP_TTL_MS;
+    },
+    async () => {
+      let lastUpstreamError: unknown;
+      for (const network of EVA_NETWORKS) {
+        const ref: StopRef = { network, id: eva };
+        try {
+          await locate(ref);
+        } catch (err) {
+          const cause = err instanceof EndpointLocateError ? err.cause : err;
+          if (!(cause instanceof StopNotFoundError) && !isClientHafasError(cause)) {
+            lastUpstreamError = cause;
+          }
+          continue;
         }
-        continue;
+        const owned = await preferOwnerDetailed(ref);
+        return { kind: 'found', ref: owned.ref, fallback: owned.fallback };
       }
-      return preferOwner(ref);
-    }
-    if (lastUpstreamError !== undefined) throw lastUpstreamError;
+      if (lastUpstreamError !== undefined) throw lastUpstreamError;
+      return { kind: 'not_found' };
+    },
+  );
+  if (entry.kind === 'not_found') {
     throw new StopNotFoundError(`EVA number ${eva} is not known to any network`);
-  });
+  }
+  return entry.ref;
 }
 
 export function resolveStopId(parsed: ParsedStopId): Promise<StopRef> {

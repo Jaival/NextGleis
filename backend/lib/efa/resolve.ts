@@ -3,7 +3,7 @@ import type { Coordinates } from '../hafas/geo.js';
 import { LOOKUP_TIMEOUT_MS, LOOKUP_TTL_MS, StopNotFoundError } from '../hafas/resolve.js';
 import { beginNetworkCall } from '../health.js';
 import { efaNetworkById } from './networks.js';
-import { EfaRequestError, efaRequest } from './request.js';
+import { EfaRequestError, efaRequest, isClientEfaError } from './request.js';
 import { formatEfaStopId, type EfaStopRef } from './stopId.js';
 import type { EfaLocation, EfaStopFinderResponse } from './types.js';
 
@@ -36,7 +36,11 @@ export function locateEfa(ref: EfaStopRef): Promise<Coordinates> {
       );
       permit.recordSuccess();
     } catch (err) {
-      permit.recordFailure(err);
+      if (isClientEfaError(err)) {
+        permit.cancel();
+      } else {
+        permit.recordFailure(err);
+      }
       throw err;
     }
 

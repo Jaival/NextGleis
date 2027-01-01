@@ -21,6 +21,7 @@ import { departureStatus } from '@/lib/delay';
 import { tap } from '@/lib/haptics';
 import { useLanguage, useT, type Translate } from '@/lib/i18n';
 import { CHANGE_TIMES } from '@/lib/changeTimes';
+import { parseCoordParam } from '@/lib/journeysPath';
 import { currentRideIndex, journeySteps } from '@/lib/journeySteps';
 import { rebookings, type Rebooking } from '@/lib/rebooking';
 import { CAN_REMIND } from '@/lib/reminders';
@@ -29,6 +30,7 @@ import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { shareText } from '@/lib/shareText';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { berlinInstant, berlinNow, formatDuration, formatTime, formatWallDay } from '@/lib/time';
+import { rememberTrustedStop } from '@/lib/trustedStops';
 import { useJourneys, type JourneySearch } from '@/lib/useJourneys';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
@@ -49,25 +51,45 @@ type Styles = ReturnType<typeof createStyles>;
 // connection's id (see SearchedJourney for why), or from Trips with the id of
 // the saved trip.
 export default function JourneyScreen() {
-  const { saved, id, fromId, toId, when, arrival, regional, change, limit, replaces } =
-    useLocalSearchParams<{
-      saved?: string;
-      id?: string;
-      fromId?: string;
-      toId?: string;
-      when?: string;
-      arrival?: string;
-      regional?: string;
-      change?: string;
-      limit?: string;
-      // The saved trip the rider searched away from.
-      replaces?: string;
-    }>();
+  const {
+    saved,
+    id,
+    fromId,
+    toId,
+    fromLat,
+    fromLon,
+    toLat,
+    toLon,
+    when,
+    arrival,
+    regional,
+    change,
+    limit,
+    replaces,
+  } = useLocalSearchParams<{
+    saved?: string;
+    id?: string;
+    fromId?: string;
+    toId?: string;
+    fromLat?: string;
+    fromLon?: string;
+    toLat?: string;
+    toLon?: string;
+    when?: string;
+    arrival?: string;
+    regional?: string;
+    change?: string;
+    limit?: string;
+    // The saved trip the rider searched away from.
+    replaces?: string;
+  }>();
 
   const search = useMemo<JourneySearch | null>(() => {
     if (!fromId || !toId) return null;
     const at = when ? new Date(when) : null;
     if (at && Number.isNaN(at.getTime())) return null;
+    const fromCoords = parseCoordParam(fromLat, fromLon);
+    const toCoords = parseCoordParam(toLat, toLon);
     return {
       fromId,
       toId,
@@ -76,8 +98,10 @@ export default function JourneyScreen() {
       regionalOnly: regional === '1',
       minChange: CHANGE_TIMES.find((minutes) => String(minutes) === change) ?? 0,
       maxChanges: limit === '0' ? 0 : limit === '1' ? 1 : null,
+      ...(fromCoords ? { fromCoords } : {}),
+      ...(toCoords ? { toCoords } : {}),
     };
-  }, [fromId, toId, when, arrival, regional, change, limit]);
+  }, [fromId, toId, fromLat, fromLon, toLat, toLon, when, arrival, regional, change, limit]);
 
   // The trip as it was when this screen opened: removing it from Trips here
   // must leave it on screen, so the rider can put it back.
@@ -242,6 +266,8 @@ function JourneyView({
   const offers = useMemo(() => rebookings(steps, now), [steps, now]);
 
   const rebook = ({ from, to, at }: Rebooking) => {
+    rememberTrustedStop({ evaNo: from.id, name: from.name });
+    rememberTrustedStop({ evaNo: to.id, name: to.name });
     // Back to the tabs below this screen: a push would put a second set of them
     // on top.
     router.dismissTo({

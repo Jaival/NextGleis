@@ -151,7 +151,8 @@ describe('GET /api/stations resilience', () => {
       }) as typeof fetch,
     });
 
-    // Search 1: RMV and VVS hit hard timeout; VBB is slower (450ms) and cut off by the 300ms grace window.
+    // Search 1 & 2: RMV and VVS hit 2 consecutive hard timeouts to open their
+    // circuits; VBB is slower (450ms) on search 1 and cut off by the 300ms grace window.
     const first = createMockRes();
     await stationsHandler(createMockReq({ query: { query: 'Alexanderplatz' } }), first.res);
     assert.equal(first.statusCode, 200);
@@ -161,10 +162,19 @@ describe('GET /api/stations resilience', () => {
     assert.equal(deadVvsCalls, 1);
     assert.equal(slowHealthyCalls, 1);
 
-    // Wait for slow healthy VBB to settle in background (~450ms total), recording success.
+    // Wait for slow healthy VBB to settle in background (~450ms total).
     await new Promise((r) => setTimeout(r, 200));
 
-    // Search 2: dead RMV & VVS are skipped immediately, while healthy VBB is STILL available and returns results.
+    // Second hard timeout trips RMV & VVS; VBB answers immediately.
+    clock += 1_000;
+    const tripSecond = createMockRes();
+    await stationsHandler(createMockReq({ query: { query: 'Alexanderplatz 2' } }), tripSecond.res);
+    assert.equal(tripSecond.statusCode, 200);
+    assert.equal(deadRmvCalls, 2);
+    assert.equal(deadVvsCalls, 2);
+    assert.equal(slowHealthyCalls, 2);
+
+    // Search 3: dead RMV & VVS are skipped immediately, while healthy VBB is STILL available and returns results.
     clock += 5_000;
     const secondStart = performance.now();
     const second = createMockRes();
@@ -172,9 +182,9 @@ describe('GET /api/stations resilience', () => {
     const secondElapsed = performance.now() - secondStart;
 
     assert.equal(second.statusCode, 200);
-    assert.equal(deadRmvCalls, 1);
-    assert.equal(deadVvsCalls, 1);
-    assert.equal(slowHealthyCalls, 2);
+    assert.equal(deadRmvCalls, 2);
+    assert.equal(deadVvsCalls, 2);
+    assert.equal(slowHealthyCalls, 3);
     assert.ok(
       Array.isArray(second.body) &&
         second.body.some((s: { evaNo: string }) => s.evaNo === 'vbb:900100003'),
@@ -330,14 +340,15 @@ describe('GET /api/stations resilience', () => {
       efaFetch: (async () => jsonResponse({ locations: [] })) as typeof fetch,
     });
 
-    // Trip RMV via an immediate UpstreamTimeoutError.
+    // Trip RMV via 2 consecutive UpstreamTimeoutErrors.
     await stationsHandler(createMockReq({ query: { query: 'Frankfurt 1' } }), createMockRes().res);
-    assert.equal(rmvCalls, 1);
+    await stationsHandler(createMockReq({ query: { query: 'Frankfurt 1b' } }), createMockRes().res);
+    assert.equal(rmvCalls, 2);
 
-    // 1 ms before cooldown expires: still open (0 calls).
+    // 1 ms before cooldown expires: still open (0 additional calls).
     clock += CIRCUIT_COOLDOWN_MS - 1;
     await stationsHandler(createMockReq({ query: { query: 'Frankfurt 2' } }), createMockRes().res);
-    assert.equal(rmvCalls, 1);
+    assert.equal(rmvCalls, 2);
 
     // Cooldown elapses: two concurrent searches for different queries trigger only ONE probe.
     clock += 1;
@@ -352,7 +363,7 @@ describe('GET /api/stations resilience', () => {
 
     // Second search finishes immediately without calling RMV while the probe is in flight.
     await req2;
-    assert.equal(rmvCalls, 2);
+    assert.equal(rmvCalls, 3);
     assert.deepEqual(probeRes2.body, []);
 
     // Probe succeeds -> first search gets RMV's stop and circuit closes.
@@ -374,7 +385,7 @@ describe('GET /api/stations resilience', () => {
     mode = 'healthy';
     const afterRecovery = createMockRes();
     await stationsHandler(createMockReq({ query: { query: 'Frankfurt Main' } }), afterRecovery.res);
-    assert.equal(rmvCalls, 3);
+    assert.equal(rmvCalls, 4);
     assert.deepEqual(afterRecovery.body, [
       {
         evaNo: 'rmv:3000010',
@@ -416,27 +427,28 @@ describe('GET /api/stations resilience', () => {
       }) as typeof fetch,
     });
 
-    // Trip VVS with timeout.
+    // Trip VVS with 2 consecutive timeouts.
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart 1' } }), createMockRes().res);
-    assert.equal(vvsCalls, 1);
+    await stationsHandler(createMockReq({ query: { query: 'Stuttgart 1b' } }), createMockRes().res);
+    assert.equal(vvsCalls, 2);
 
     // Advance past cooldown; half-open probe fails with a single non-timeout HTTP 503.
     clock += CIRCUIT_COOLDOWN_MS;
     vvsMode = 'error';
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart 2' } }), createMockRes().res);
-    assert.equal(vvsCalls, 2);
+    assert.equal(vvsCalls, 3);
 
     // Must immediately re-open for another full cooldown window (not wait for a 2nd error).
     clock += CIRCUIT_COOLDOWN_MS - 1;
     vvsMode = 'healthy';
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart 3' } }), createMockRes().res);
-    assert.equal(vvsCalls, 2);
+    assert.equal(vvsCalls, 3);
 
     // After the second cooldown expires, probe succeeds and VVS returns stops again.
     clock += 1;
     const recovered = createMockRes();
     await stationsHandler(createMockReq({ query: { query: 'Stuttgart' } }), recovered.res);
-    assert.equal(vvsCalls, 3);
+    assert.equal(vvsCalls, 4);
     assert.deepEqual(recovered.body, [
       {
         evaNo: 'vvs:de:08111:6118',
@@ -486,7 +498,7 @@ describe('GET /api/stations resilience', () => {
       efaFetch: (async () => jsonResponse({ locations: [] })) as typeof fetch,
     });
 
-    // Search 1: RMV hangs past straggler cutoff -> NOT counted as answered -> INSA fallback stands in.
+    // Search 1 & 2: RMV times out twice -> circuit opens -> INSA fallback stands in.
     const duringStraggler = createMockRes();
     await stationsHandler(
       createMockReq({ query: { query: 'Frankfurt Hbf' } }),
@@ -502,9 +514,13 @@ describe('GET /api/stations resilience', () => {
         longitude: 8.6638,
       },
     ]);
-    assert.equal(rmvCalls, 1);
+    await stationsHandler(
+      createMockReq({ query: { query: 'Frankfurt Hbf 2' } }),
+      createMockRes().res,
+    );
+    assert.equal(rmvCalls, 2);
 
-    // Search 2: RMV is skipped by the circuit breaker -> still NOT counted as answered -> INSA stands in.
+    // Search 3: RMV is skipped by the circuit breaker -> still NOT counted as answered -> INSA stands in.
     clock += 10_000;
     const duringCooldown = createMockRes();
     await stationsHandler(
@@ -521,9 +537,9 @@ describe('GET /api/stations resilience', () => {
         longitude: 8.6638,
       },
     ]);
-    assert.equal(rmvCalls, 1);
+    assert.equal(rmvCalls, 2);
 
-    // Search 3: After cooldown, RMV recovers and reclaims ownership over INSA's fallback copy.
+    // Search 4: After cooldown, RMV recovers and reclaims ownership over INSA's fallback copy.
     clock += CIRCUIT_COOLDOWN_MS;
     rmvMode = 'healthy';
     const afterRecovery = createMockRes();
@@ -541,7 +557,7 @@ describe('GET /api/stations resilience', () => {
         longitude: 8.6638,
       },
     ]);
-    assert.equal(rmvCalls, 2);
+    assert.equal(rmvCalls, 3);
   });
 
   it('keeps EFA-wins-over-HAFAS deduplication and query token filtering intact across breaker states', async () => {
@@ -606,12 +622,16 @@ describe('GET /api/stations resilience', () => {
       },
     ]);
 
-    // VVS times out and trips -> INSA fallback stands in, loose non-match still filtered out.
+    // VVS times out twice and trips -> INSA fallback stands in, loose non-match still filtered out.
     vvsHealthy = false;
     const tripped = createMockRes();
     await stationsHandler(
       createMockReq({ query: { query: 'Stuttgart Hauptbahnhof' } }),
       tripped.res,
+    );
+    await stationsHandler(
+      createMockReq({ query: { query: 'Stuttgart Hauptbahnhof 2' } }),
+      createMockRes().res,
     );
     assert.equal(tripped.statusCode, 200);
     assert.deepEqual(tripped.body, [
@@ -727,14 +747,21 @@ describe('GET /api/stations resilience', () => {
       `Expected hard search budget cutoff well under 4.5-5s, took ${Math.round(elapsedMs)}ms`,
     );
 
-    // All 10 timed-out networks are now circuit-broken and skipped immediately on the next query.
-    const secondStart = performance.now();
+    // A single budget cutoff does NOT trip all 10 circuits, so query 2 still tries them.
     const res2 = createMockRes();
     await stationsHandler(createMockReq({ query: { query: 'Alexanderplatz 2' } }), res2.res);
-    const secondElapsed = performance.now() - secondStart;
-
     assert.equal(res2.statusCode, 200);
-    assert.equal(hangingCalls, 10);
-    assert.ok(secondElapsed < 150);
+    assert.equal(hangingCalls, 20);
+
+    // After 2 consecutive budget cutoffs, all 10 hanging networks ARE tripped and
+    // skipped immediately on query 3.
+    const thirdStart = performance.now();
+    const res3 = createMockRes();
+    await stationsHandler(createMockReq({ query: { query: 'Alexanderplatz 3' } }), res3.res);
+    const thirdElapsed = performance.now() - thirdStart;
+
+    assert.equal(res3.statusCode, 200);
+    assert.equal(hangingCalls, 20);
+    assert.ok(thirdElapsed < 150);
   });
 });

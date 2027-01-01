@@ -428,7 +428,7 @@ describe('GET /api/journeys EFA stop support', () => {
     assert.equal(res.statusCode, 200);
     assert.equal(efaCalls, 0);
     assert.equal(rmvNearbyCoord?.latitude, 48.784);
-    assert.equal(rmvNearbyCoord?.longitude, 9.1816);
+    assert.equal(rmvNearbyCoord?.longitude, 9.182);
     assert.equal(routedFrom, '8000096');
     assert.equal(routedTo, '3000010');
     const page = res.body as {
@@ -464,7 +464,7 @@ describe('GET /api/journeys EFA stop support', () => {
           nearby: async (loc) => {
             const c = loc as { latitude: number; longitude: number };
             assert.equal(c.latitude, 48.784);
-            assert.equal(c.longitude, 9.1816);
+            assert.equal(c.longitude, 9.182);
             return [{ type: 'stop', id: '8000096', name: 'Stuttgart Hbf' }];
           },
           journeys: async () => sampleJourneyResult('Stuttgart Hbf', 'Frankfurt (Main) Hbf'),
@@ -717,7 +717,8 @@ describe('GET /api/journeys circuit-breaker & hedged cross-network routing', () 
       }),
     });
 
-    // Trip RMV's circuit breaker before the journey request.
+    // Trip RMV's circuit breaker before the journey request (2 consecutive timeouts).
+    beginNetworkCall('rmv')?.recordTimeout();
     beginNetworkCall('rmv')?.recordTimeout();
 
     const startedAt = performance.now();

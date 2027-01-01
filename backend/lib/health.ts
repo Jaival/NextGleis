@@ -75,7 +75,7 @@ export function beginNetworkCall(id: AnyNetworkId): NetworkCallPermit | null {
   };
 }
 
-function recordFailureInternal(id: AnyNetworkId, isProbe: boolean, isTimeout: boolean): void {
+function recordFailureInternal(id: AnyNetworkId, isProbe: boolean, _isTimeout: boolean): void {
   const entry = circuits.get(id) ?? {
     consecutiveFailures: 0,
     openUntil: 0,
@@ -86,7 +86,7 @@ function recordFailureInternal(id: AnyNetworkId, isProbe: boolean, isTimeout: bo
   if (isProbe) {
     entry.probeInFlight = false;
     entry.openUntil = now() + CIRCUIT_COOLDOWN_MS;
-  } else if (isTimeout || entry.consecutiveFailures >= CONSECUTIVE_ERROR_THRESHOLD) {
+  } else if (entry.consecutiveFailures >= CONSECUTIVE_ERROR_THRESHOLD) {
     entry.openUntil = now() + CIRCUIT_COOLDOWN_MS;
   }
 

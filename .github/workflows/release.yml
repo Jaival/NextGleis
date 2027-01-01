@@ -5,7 +5,7 @@
 # which checks main, bumps package.json + app.json and pushes the tag. To tag
 # by hand, see docs/DEVOPS.md, section 8.
 #
-# Steps: CI checks -> version check -> backend (deploy + smoke test) ->
+# Steps: version & tag verification -> CI checks -> backend (deploy + smoke test) ->
 # Android builds on EAS -> Google Play internal track -> GitHub Release with
 # the .aab and an installable .apk attached.
 #
@@ -40,30 +40,50 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  checks:
-    name: Checks
-    uses: ./.github/workflows/ci.yml
-    with:
-      ref: ${{ inputs.tag || github.ref_name }}
-
   prepare:
-    name: Verify version
+    name: Verify tag and version
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      sha: ${{ steps.version.outputs.sha }}
+      tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
+          fetch-depth: 0
 
-      # The tag, package.json and app.json must agree, or the store listing,
-      # the release page and the app's own Settings screen show different
-      # versions. `npm version` keeps them in sync (scripts/sync-app-version.mjs).
-      - name: Tag matches app version
+      # Resolve refs/tags/$TAG^{commit} to one verified commit SHA on origin/main
+      # before any downstream job runs, and ensure the tag, package.json and
+      # app.json all agree. `npm version` keeps them in sync (scripts/sync-app-version.mjs).
+      - name: Resolve tag and verify version
         id: version
         run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag '$TAG'. Expected v<major>.<minor>.<patch> (with optional prerelease suffix)."
+            exit 1
+          fi
+
+          git fetch --no-tags origin main
+          if ! git fetch --no-tags origin "+refs/tags/${TAG}:refs/tags/${TAG}"; then
+            echo "::error::Tag 'refs/tags/$TAG' does not exist on origin."
+            exit 1
+          fi
+
+          sha=$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}" || true)
+          if [ -z "$sha" ]; then
+            echo "::error::Could not resolve 'refs/tags/${TAG}^{commit}' to a commit SHA."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::Tag $TAG ($sha) is not an ancestor of origin/main. Refusing to release an unmerged commit."
+            exit 1
+          fi
+
+          git checkout --detach "$sha"
+
           tag_version="${TAG#v}"
           app_version=$(node -p "require('./app.json').expo.version")
           package_version=$(node -p "require('./package.json').version")
@@ -71,18 +91,30 @@ jobs:
             echo "::error::Tag $TAG doesn't match app.json ($app_version) and package.json ($package_version). Release with 'npm version <patch|minor|major>' so all three agree."
             exit 1
           fi
-          echo "version=$tag_version" >> "$GITHUB_OUTPUT"
-          # v1.2.0-beta.1 and the like are published as pre-releases.
-          if [[ "$tag_version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+
+          {
+            echo "sha=$sha"
+            echo "tag=$TAG"
+            echo "version=$tag_version"
+            # v1.2.0-beta.1 and the like are published as pre-releases.
+            if [[ "$tag_version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: [prepare]
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
 
   # Deploys the tagged backend and smoke-tests it (also runs on every push to
   # main that touches backend/, so this usually redeploys what is already live).
   backend:
     name: Backend
-    needs: [checks, prepare]
+    needs: [prepare, checks]
     uses: ./.github/workflows/deploy-backend.yml
     with:
-      ref: ${{ inputs.tag || github.ref_name }}
+      ref: ${{ needs.prepare.outputs.sha }}
     secrets: inherit
 
   build:
@@ -91,7 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     # EAS builds queue before they run; the free tier's queue can be long.
     timeout-minutes: 120
-    # For EXPO_TOKEN, when it's stored as a production environment secret.
+    # For EXPO_TOKEN, stored as a required production environment secret.
     environment: production
     strategy:
       # One profile failing shouldn't throw away the other's finished build.
@@ -106,22 +138,22 @@ jobs:
           - profile: preview
             extension: apk
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
       - name: Set up EAS
-        uses: expo/expo-github-action@v8
+        uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
-          eas-version: latest
+          eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
 
       - run: bun install --frozen-lockfile
@@ -141,7 +173,7 @@ jobs:
       - name: Build on EAS
         run: |
           eas build --platform android --profile "${{ matrix.profile }}" \
-            --non-interactive --wait --json --message "$TAG" > build.json
+            --non-interactive --wait --json --message "${{ needs.prepare.outputs.tag }}" > build.json
           cat build.json
 
       - name: Download build
@@ -160,7 +192,7 @@ jobs:
           echo "$build_id" > "dist/${{ matrix.profile }}.build-id"
           ls -la dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: build-${{ matrix.profile }}
           path: dist/
@@ -169,34 +201,34 @@ jobs:
 
   submit:
     name: Submit to Google Play
-    needs: [build]
+    needs: [prepare, build]
     # Off until the Play Console app exists and the service account is set up.
     if: vars.PLAY_SUBMIT == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version-file: package.json
 
       - name: Set up EAS
-        uses: expo/expo-github-action@v8
+        uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
-          eas-version: latest
+          eas-version: 28.5.0
           token: ${{ secrets.EXPO_TOKEN }}
 
       - run: bun install --frozen-lockfile
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: build-production
           path: dist/
@@ -228,17 +260,32 @@ jobs:
     needs: [prepare, build, submit]
     # Runs when submission succeeded or was switched off; not after a failed
     # one, so a release page never claims a build that Play rejected.
-    if: always() && needs.build.result == 'success' && (needs.submit.result == 'success' || needs.submit.result == 'skipped')
+    if: always() && needs.prepare.result == 'success' && needs.build.result == 'success' && (needs.submit.result == 'success' || needs.submit.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ needs.prepare.outputs.sha }}
 
-      - uses: actions/download-artifact@v5
+      - name: Verify tag still points to built commit
+        env:
+          EXPECTED_SHA: ${{ needs.prepare.outputs.sha }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if ! git fetch --no-tags origin "+refs/tags/${TAG}:refs/tags/${TAG}"; then
+            echo "::error::Tag 'refs/tags/$TAG' no longer exists on origin."
+            exit 1
+          fi
+          current_sha=$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}" || true)
+          if [ "$current_sha" != "$EXPECTED_SHA" ]; then
+            echo "::error::Tag $TAG moved during the release (expected $EXPECTED_SHA, now $current_sha). Refusing to publish release."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           pattern: build-*
           path: dist/
@@ -247,6 +294,7 @@ jobs:
       - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
           SUBMITTED: ${{ needs.submit.result == 'success' }}

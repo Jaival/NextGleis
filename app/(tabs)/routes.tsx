@@ -35,9 +35,11 @@ import { sortJourneys } from '@/lib/journeySort';
 import { findNearestStop, LocationUnavailableError } from '@/lib/location';
 import { filterRecentExcludingFavorites } from '@/lib/recentStops';
 import { useRecentStopsStore } from '@/lib/recentStopsStore';
+import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { spacing, type Theme, type ThemeColors } from '@/lib/theme';
 import { formatClock, formatDay, formatWallDay } from '@/lib/time';
+import { resolveRouteStopFromParams } from '@/lib/trustedStops';
 import { useJourneys } from '@/lib/useJourneys';
 import { useNearbyStops } from '@/lib/useNearbyStops';
 import { useNow } from '@/lib/useNow';
@@ -59,12 +61,14 @@ import type {
 type Colors = ThemeColors;
 type Styles = ReturnType<typeof createStyles>;
 // `distance` is set only when the stop was picked from the user's location.
+// `verified` is false for an unknown stop ID arriving via an external deep link.
 type Stop = {
   id: string;
   name: string;
   distance?: number;
   latitude?: number;
   longitude?: number;
+  verified?: boolean;
 };
 type LocateState = 'idle' | 'locating' | 'denied' | 'blocked' | 'noStops' | 'error';
 type End = 'from' | 'to';
@@ -109,43 +113,13 @@ function endLabels(end: End, t: Translate): { title: string; placeholder: string
     : { title: t('routes.to'), placeholder: t('routes.toPlaceholder'), role: t('routes.toRole') };
 }
 
-function parseCoordParam(
-  rawLat: string | undefined,
-  rawLon: string | undefined,
-): { latitude: number; longitude: number } | undefined {
-  if (rawLat === undefined || rawLon === undefined) return undefined;
-  const latitude = Number(rawLat);
-  const longitude = Number(rawLon);
-  if (
-    !Number.isFinite(latitude) ||
-    !Number.isFinite(longitude) ||
-    Math.abs(latitude) > 90 ||
-    Math.abs(longitude) > 180
-  ) {
-    return undefined;
-  }
-  return { latitude, longitude };
-}
-
 export default function RoutesScreen() {
   const theme = useTheme();
   const { colors } = theme;
   const styles = useMemo(() => createStyles(theme), [theme]);
   const t = useT();
   const language = useLanguage();
-  const {
-    fromEva,
-    fromName,
-    fromLat,
-    fromLon,
-    toEva,
-    toName,
-    toLat,
-    toLon,
-    opened,
-    when,
-    replaces,
-  } = useLocalSearchParams<{
+  const { fromEva, toEva, opened, when, replaces } = useLocalSearchParams<{
     fromEva?: string;
     fromName?: string;
     fromLat?: string;
@@ -176,21 +150,51 @@ export default function RoutesScreen() {
   const deutschlandticket = useSettingsStore((s) => s.deutschlandticket);
   const minChange = useSettingsStore((s) => s.minChange);
   const sort = useSettingsStore((s) => s.journeySort);
+  const home = useSettingsStore((s) => s.home);
+  const work = useSettingsStore((s) => s.work);
   const changes = changesLabel(maxChanges, minChange, 'routes.changeAtLeast', t);
+
+  const favoriteRoutes = useFavoriteRoutesStore((s) => s.favoriteRoutes);
+  const savedRoutes = useMemo(
+    () => [...favoriteRoutes].sort((a, b) => a.order - b.order),
+    [favoriteRoutes],
+  );
+  const addFavoriteRoute = useFavoriteRoutesStore((s) => s.addFavoriteRoute);
+  const removeFavoriteRoute = useFavoriteRoutesStore((s) => s.removeFavoriteRoute);
+
+  const favorites = useFavoritesStore((s) => s.favorites);
+  const favoriteStops = useMemo(
+    () => [...favorites].sort((a, b) => a.order - b.order),
+    [favorites],
+  );
+  const recentStops = useRecentStopsStore((s) => s.recentStops);
+  const addRecentStop = useRecentStopsStore((s) => s.addRecentStop);
+  const savedTrips = useSavedTripsStore((s) => s.trips);
+  const recentShortcuts = useMemo(
+    () => filterRecentExcludingFavorites(recentStops, favoriteStops),
+    [recentStops, favoriteStops],
+  );
 
   // A saved route opened from Home, or a new search from a connection, arrives as
   // params and replaces whatever was on screen. Applied during render (rather than in an effect) so the
   // first frame already shows the route instead of an empty picker. The
   // `opened` timestamp from Home makes reopening the same route a new request.
-  const paramsKey =
-    fromEva && fromName && toEva && toName ? `${fromEva}>${toEva}@${opened ?? ''}` : null;
+  // Never trust link-supplied names or coordinates: resolve known stops from
+  // local trusted stores and fall back to a neutral label for unknown ones.
+  const paramsKey = fromEva && toEva ? `${fromEva}>${toEva}@${opened ?? ''}` : null;
   const [appliedParams, setAppliedParams] = useState<string | null>(null);
-  if (paramsKey && paramsKey !== appliedParams && fromEva && fromName && toEva && toName) {
+  if (paramsKey && paramsKey !== appliedParams && fromEva && toEva) {
     setAppliedParams(paramsKey);
-    const parsedFromCoords = parseCoordParam(fromLat, fromLon);
-    const parsedToCoords = parseCoordParam(toLat, toLon);
-    setFrom({ id: fromEva, name: fromName, ...parsedFromCoords });
-    setTo({ id: toEva, name: toName, ...parsedToCoords });
+    const trustedSources = {
+      favorites,
+      favoriteRoutes,
+      recentStops,
+      home,
+      work,
+      savedTrips,
+    };
+    setFrom(resolveRouteStopFromParams(fromEva, trustedSources, t('board.fallbackTitle')));
+    setTo(resolveRouteStopFromParams(toEva, trustedSources, t('board.fallbackTitle')));
     const at = when ? new Date(when) : null;
     setTripTime(at && !Number.isNaN(at.getTime()) ? { arrival: false, when: at } : LEAVE_NOW);
     setMaxChanges(null);
@@ -213,28 +217,16 @@ export default function RoutesScreen() {
       to !== null &&
       s.favoriteRoutes.some((r) => r.id === routeId(from.id, to.id)),
   );
-  const favoriteRoutes = useFavoriteRoutesStore((s) => s.favoriteRoutes);
-  const savedRoutes = useMemo(
-    () => [...favoriteRoutes].sort((a, b) => a.order - b.order),
-    [favoriteRoutes],
-  );
-  const addFavoriteRoute = useFavoriteRoutesStore((s) => s.addFavoriteRoute);
-  const removeFavoriteRoute = useFavoriteRoutesStore((s) => s.removeFavoriteRoute);
 
-  const favorites = useFavoritesStore((s) => s.favorites);
-  const favoriteStops = useMemo(
-    () => [...favorites].sort((a, b) => a.order - b.order),
-    [favorites],
-  );
-  const recentStops = useRecentStopsStore((s) => s.recentStops);
-  const addRecentStop = useRecentStopsStore((s) => s.addRecentStop);
-  const recentShortcuts = useMemo(
-    () => filterRecentExcludingFavorites(recentStops, favoriteStops),
-    [recentStops, favoriteStops],
-  );
+  const canSaveRoute =
+    from !== null &&
+    to !== null &&
+    from.id !== to.id &&
+    (saved || (from.verified !== false && to.verified !== false));
 
   const toggleSaved = () => {
     if (!from || !to) return;
+    if (!saved && (from.verified === false || to.verified === false)) return;
     tap.light();
     if (saved) {
       removeFavoriteRoute(routeId(from.id, to.id));
@@ -323,7 +315,7 @@ export default function RoutesScreen() {
         title={t('routes.title')}
         right={
           <View style={styles.headerActions}>
-            {ready ? (
+            {canSaveRoute ? (
               <Pressable
                 onPress={toggleSaved}
                 accessibilityRole="button"
@@ -905,6 +897,12 @@ function JourneyList({
           toId: to.id,
           fromName: from.name,
           toName: to.name,
+          ...(from.latitude !== undefined && from.longitude !== undefined
+            ? { fromLat: String(from.latitude), fromLon: String(from.longitude) }
+            : {}),
+          ...(to.latitude !== undefined && to.longitude !== undefined
+            ? { toLat: String(to.latitude), toLon: String(to.longitude) }
+            : {}),
           ...(time.when ? { when: time.when.toISOString() } : {}),
           ...(time.arrival ? { arrival: '1' } : {}),
           ...(regionalOnly ? { regional: '1' } : {}),

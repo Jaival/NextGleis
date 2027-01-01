@@ -2,7 +2,7 @@ import type { JourneyPage } from '../../types/index.js';
 import { locateEfa } from '../efa/resolve.js';
 import type { EfaStopRef } from '../efa/stopId.js';
 import { beginNetworkCall, isNetworkAvailable } from '../health.js';
-import { isClientHafasError, isHafasError } from '../http.js';
+import { isClientHafasError, isHafasError, isRequestCausedHafasError } from '../http.js';
 import type { Coordinates } from './geo.js';
 import {
   clientFor,
@@ -210,6 +210,13 @@ async function attemptNetwork(
       if (options.maxChanges !== undefined && isHafasError(err) && err.hafasCode === 'H890') {
         return { kind: 'empty' };
       }
+      return { kind: 'error', error: err };
+    }
+    if (isPage || isRequestCausedHafasError(err)) {
+      // Caller-supplied page refs and request-caused HAFAS protocol errors
+      // (e.g. PARSE, timetable-change codes, unmapped codes) must not trip the
+      // shared circuit breaker; real server outages (S1, R0007, AUTH) still do.
+      permit?.cancel();
       return { kind: 'error', error: err };
     }
     permit?.recordFailure(err);

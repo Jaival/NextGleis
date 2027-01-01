@@ -1,4 +1,5 @@
 import { EFA_NETWORKS, type EfaNetworkId } from './efa/networks.js';
+import { isClientEfaError } from './efa/request.js';
 import { searchEfaNetwork } from './efa/search.js';
 import { metresBetween } from './hafas/geo.js';
 import { NETWORKS, UpstreamTimeoutError, type NetworkId } from './hafas/networks.js';
@@ -9,7 +10,7 @@ import {
   type RawHafasCandidate,
 } from './hafas/search.js';
 import { beginNetworkCall, type AnyNetworkId, type NetworkCallPermit } from './health.js';
-import { isClientHafasError, isHafasError } from './http.js';
+import { isClientHafasError, isHafasError, isRequestCausedHafasError } from './http.js';
 import { type Candidate, SAME_STOP_METRES } from './searchCandidate.js';
 import { tokenize } from './searchText.js';
 import type { StationSearchResult } from '../types/index.js';
@@ -100,6 +101,9 @@ async function gatherCandidates(
           if (task.settled) continue;
           task.settled = true;
           if (reason === 'budget') {
+            // Counts toward the consecutive-failure threshold (2), so one slow
+            // query never opens a circuit, while persistently hanging networks
+            // still trip and stop stalling subsequent searches.
             task.permit.recordTimeout();
             console.warn(`[search] ${task.id} timed out (budget cutoff)`);
           } else {
@@ -145,6 +149,9 @@ async function gatherCandidates(
               answeredCount += 1;
             } else if (isClientHafasError(err)) {
               task.permit.recordSuccess();
+            } else if (isRequestCausedHafasError(err) || isClientEfaError(err)) {
+              task.permit.cancel();
+              console.warn(`[search] ${task.id} failed:`, err instanceof Error ? err.message : err);
             } else {
               task.permit.recordFailure(err);
               console.warn(`[search] ${task.id} failed:`, err instanceof Error ? err.message : err);

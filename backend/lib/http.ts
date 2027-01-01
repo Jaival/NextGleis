@@ -165,6 +165,19 @@ export function parseOptionalCoordinates(
   return { latitude, longitude };
 }
 
+// Timetable servers only hold data near the current timetable period; dates
+// far in the past or future (e.g. year 200000) produce protocol parse errors
+// upstream. Allow roughly one year back and two years ahead.
+const MAX_PAST_MS = 366 * 86_400_000;
+const MAX_FUTURE_MS = 731 * 86_400_000;
+
+export function isPlausibleTimetableDate(instant: Date): boolean {
+  const ms = instant.getTime();
+  if (!Number.isFinite(ms)) return false;
+  const reference = now();
+  return ms >= reference - MAX_PAST_MS && ms <= reference + MAX_FUTURE_MS;
+}
+
 // hafas-client tags the errors it understood (the network answered with an
 // error); anything else — a host that's down, a DNS failure — is a plain Error.
 export function isHafasError(err: unknown): err is Error & { code?: string; hafasCode?: string } {
@@ -178,6 +191,18 @@ const CLIENT_HAFAS_CODES = new Set(['NOT_FOUND', 'INVALID_REQUEST', 'LOCATION'])
 
 export function isClientHafasError(err: unknown): boolean {
   return isHafasError(err) && err.code !== undefined && CLIENT_HAFAS_CODES.has(err.code);
+}
+
+// HAFAS protocol errors that caller input can trigger (malformed dates/refs
+// returning PARSE/HAMM or unmapped `code: null`, or timetable-range codes
+// H410/H899/H900). Cancel the permit on these instead of tripping the breaker,
+// while letting real server failures (S1, R0007, AUTH, R5000) still count.
+const REQUEST_CAUSED_HAFAS_CODES = new Set(['PARSE', 'HAMM', 'H410', 'H899', 'H900']);
+
+export function isRequestCausedHafasError(err: unknown): boolean {
+  if (!isHafasError(err)) return false;
+  if (err.code == null) return true;
+  return err.hafasCode !== undefined && REQUEST_CAUSED_HAFAS_CODES.has(err.hafasCode);
 }
 
 export function sendError(res: ApiResponse, err: unknown): void {

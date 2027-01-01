@@ -34,15 +34,19 @@ import { ScreenContainer } from '@/components/ScreenContainer';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { ApiError, getArrivals, getBoard } from '@/lib/api';
 import { boardLines, type BoardLine, type BoardRow as Row } from '@/lib/boardLines';
+import { useFavoriteRoutesStore } from '@/lib/favoriteRoutesStore';
 import { toggleDirection, useFavoritesStore } from '@/lib/favoritesStore';
 import { tap } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
 import { needsLongDistanceTicket } from '@/lib/product';
+import { useRecentStopsStore } from '@/lib/recentStopsStore';
+import { useSavedTripsStore } from '@/lib/savedTripsStore';
 import { useSettingsStore } from '@/lib/settingsStore';
 import { duration, easing, spring } from '@/lib/motion';
 import { boardWarnings } from '@/lib/notices';
 import { spacing, type Theme } from '@/lib/theme';
 import { supportsArrivals } from '@/lib/stopId';
+import { lookupTrustedStop, rememberTrustedStop } from '@/lib/trustedStops';
 import { useNow } from '@/lib/useNow';
 import { usePullToRefresh } from '@/lib/usePullToRefresh';
 import { useTheme } from '@/lib/useTheme';
@@ -78,8 +82,13 @@ export default function BoardScreen() {
   const reduced = useReducedMotion();
   const t = useT();
   const router = useRouter();
-  const { evaNo, name } = useLocalSearchParams<{ evaNo: string; name?: string }>();
+  const { evaNo } = useLocalSearchParams<{ evaNo: string; name?: string }>();
   const favorites = useFavoritesStore((s) => s.favorites);
+  const favoriteRoutes = useFavoriteRoutesStore((s) => s.favoriteRoutes);
+  const recentStops = useRecentStopsStore((s) => s.recentStops);
+  const home = useSettingsStore((s) => s.home);
+  const work = useSettingsStore((s) => s.work);
+  const savedTrips = useSavedTripsStore((s) => s.trips);
   const addFavorite = useFavoritesStore((s) => s.addFavorite);
   const removeFavorite = useFavoritesStore((s) => s.removeFavorite);
   const toggleHiddenLine = useFavoritesStore((s) => s.toggleHiddenLine);
@@ -87,7 +96,21 @@ export default function BoardScreen() {
 
   const favorite = favorites.find((f) => f.evaNo === evaNo);
   const isFavorite = Boolean(favorite);
-  const stationName = favorite?.name ?? name ?? t('board.fallbackTitle');
+  const trustedStop = useMemo(
+    () =>
+      lookupTrustedStop(evaNo, {
+        favorites,
+        favoriteRoutes,
+        recentStops,
+        home,
+        work,
+        savedTrips,
+      }),
+    [evaNo, favorites, favoriteRoutes, recentStops, home, work, savedTrips],
+  );
+  // Never display or persist an untrusted deep-link `name` parameter.
+  const stationName = trustedStop?.name ?? t('board.fallbackTitle');
+  const canToggleFavorite = isFavorite || trustedStop !== null;
 
   const [sessionHidden, setSessionHidden] = useState<string[]>([]);
   const hiddenLines = favorite?.hiddenLines ?? sessionHidden;
@@ -237,6 +260,7 @@ export default function BoardScreen() {
   const starStyle = useAnimatedStyle(() => ({ transform: [{ scale: starScale.get() }] }));
 
   const toggleFavorite = () => {
+    if (!isFavorite && !trustedStop) return;
     tap.light();
     if (!reduced) {
       starScale.set(
@@ -247,9 +271,12 @@ export default function BoardScreen() {
       );
     }
     if (isFavorite) {
+      // Keep the verified name in the session registry so unstarring on this
+      // board preserves the title and lets the rider re-star to undo.
+      if (trustedStop) rememberTrustedStop(trustedStop);
       removeFavorite(evaNo);
-    } else {
-      addFavorite({ evaNo, name: stationName });
+    } else if (trustedStop) {
+      addFavorite({ evaNo, name: trustedStop.name });
     }
   };
 
@@ -266,28 +293,30 @@ export default function BoardScreen() {
       <Stack.Screen
         options={{
           title: stationName,
-          headerRight: () => (
-            <Pressable
-              onPress={toggleFavorite}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isFavorite }}
-              accessibilityLabel={
-                isFavorite
-                  ? t('board.removeFavorite', stationName)
-                  : t('board.addFavorite', stationName)
-              }
-              hitSlop={12}
-            >
-              <Animated.View style={starStyle}>
-                <Ionicons
-                  name={isFavorite ? 'star' : 'star-outline'}
-                  size={22}
-                  // On the header band: the filled star is the saved state.
-                  color={colors.headerForeground}
-                />
-              </Animated.View>
-            </Pressable>
-          ),
+          headerRight: canToggleFavorite
+            ? () => (
+                <Pressable
+                  onPress={toggleFavorite}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isFavorite }}
+                  accessibilityLabel={
+                    isFavorite
+                      ? t('board.removeFavorite', stationName)
+                      : t('board.addFavorite', stationName)
+                  }
+                  hitSlop={12}
+                >
+                  <Animated.View style={starStyle}>
+                    <Ionicons
+                      name={isFavorite ? 'star' : 'star-outline'}
+                      size={22}
+                      // On the header band: the filled star is the saved state.
+                      color={colors.headerForeground}
+                    />
+                  </Animated.View>
+                </Pressable>
+              )
+            : undefined,
         }}
       />
 
